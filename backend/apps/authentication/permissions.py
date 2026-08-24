@@ -16,9 +16,50 @@ class IsVerifiedUser(BasePermission):
 
 class IsMFAAuthenticated(BasePermission):
     """
-    Allows access only if the JWT payload indicates MFA was successfully completed.
-    Requires the AuthenticationValidationMiddleware to attach token claims to the request.
+    Allows access only if the user has completed MFA (mfa_verified is True),
+    or if the user does not have MFA enabled at all.
     """
     def has_permission(self, request, view):
-        # Implementation assumes request.auth contains the JWT payload
-        return bool(request.user and request.user.is_authenticated and request.auth and request.auth.get('mfa_verified', False))
+        if not (request.user and request.user.is_authenticated):
+            return False
+        
+        # Challenge tokens and Setup-Required tokens are strictly forbidden
+        if request.auth and isinstance(request.auth, dict):
+            purpose = request.auth.get('purpose')
+            if purpose in ('mfa_challenge', 'mfa_setup_required'):
+                return False
+            if request.auth.get('mfa_verified', False):
+                return True
+        
+        # If user does not have MFA active, allow access
+        profile = getattr(request.user, 'profile', None)
+        if profile and not profile.mfa_enabled:
+            return True
+            
+        return False
+
+class IsMFAChallenge(BasePermission):
+    """
+    Allows access only to requests presenting an MFA challenge token.
+    """
+    def has_permission(self, request, view):
+        return bool(
+            request.user and
+            request.user.is_authenticated and
+            request.auth and
+            isinstance(request.auth, dict) and
+            request.auth.get('purpose') == 'mfa_challenge'
+        )
+
+class IsMFASetupRequired(BasePermission):
+    """
+    Allows access only to requests presenting an MFA setup-required token.
+    """
+    def has_permission(self, request, view):
+        return bool(
+            request.user and
+            request.user.is_authenticated and
+            request.auth and
+            isinstance(request.auth, dict) and
+            request.auth.get('purpose') == 'mfa_setup_required'
+        )

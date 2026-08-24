@@ -1,8 +1,8 @@
 from rest_framework import viewsets
+from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from drf_spectacular.utils import extend_schema
 from common.responses.standard_response import StandardResponse
-from apps.rbac.permissions.decorators import IsAdmin, IsAuditor
 from apps.audit.repositories.audit_repository import AuditRepository
 from apps.audit.api.serializers import AuditEventSerializer
 
@@ -13,20 +13,39 @@ class AuditViewSet(viewsets.ViewSet):
         super().__init__(**kwargs)
         self.repo = AuditRepository()
         
-    def get_permissions(self):
-        if self.action == 'list':
-            # Spec Q3: AUDITOR gets read-only security console access;
-            # ADMIN can also review audit trails for their store.
-            return [IsAuthenticated(), (IsAuditor | IsAdmin)()]
-        return super().get_permissions()
-        
     @extend_schema(summary="List Audit Events", responses={200: AuditEventSerializer(many=True)})
     def list(self, request):
-        # Spec Q3: AUDITOR sees the full security console (all events);
-        # everyone else only ever sees their own event history.
-        if request.user.role in ('AUDITOR', 'ADMIN') or request.user.is_superuser:
-            events = self.repo.get_queryset().order_by('-created_at')[:500]
+        user = request.user
+        role = getattr(user, 'role', 'END_USER')
+        
+        if role == 'SUPER_ADMIN' or user.is_superuser:
+            events = self.repo.get_queryset()
+        elif role in ('TENANT_ADMIN', 'SECURITY_ANALYST'):
+            events = self.repo.get_queryset().filter(tenant_id=user.tenant_id)
         else:
-            events = self.repo.get_events_for_user(request.user.id)
+            events = self.repo.get_events_for_user(user.id)
+            
+        events = events.order_by('-created_at')[:500]
         serializer = AuditEventSerializer(events, many=True)
         return StandardResponse.success(data=serializer.data)
+
+    @extend_schema(summary="Retrieve Audit Event", responses={200: AuditEventSerializer})
+    def retrieve(self, request, pk=None):
+        user = request.user
+        role = getattr(user, 'role', 'END_USER')
+        
+        event = self.repo.get_by_id(pk)
+        if not event:
+            return Response({"detail": "Not found."}, status=404)
+            
+        if role == 'SUPER_ADMIN' or user.is_superuser:
+            pass
+        elif role in ('TENANT_ADMIN', 'SECURITY_ANALYST'):
+            if str(event.tenant_id) != str(user.tenant_id):
+                return Response({"detail": "Not found."}, status=404)
+        else:
+            if event.user_id != user.id:
+                return Response({"detail": "Not found."}, status=404)
+                
+        serializer = AuditEventSerializer(event)
+        return Response(serializer.data)

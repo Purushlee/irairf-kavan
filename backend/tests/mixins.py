@@ -1,5 +1,4 @@
 from rest_framework.test import APITestCase
-from rest_framework_simplejwt.tokens import RefreshToken
 from .factories import (
     create_tenant, create_user, create_super_admin,
     create_device, create_security_event, create_incident, create_policy
@@ -37,8 +36,9 @@ class SecurityTestCaseMixin(APITestCase):
         self.policy_b = create_policy(self.tenant_b, "Block Legacy B")
 
     def authenticate(self, user):
-        refresh = RefreshToken.for_user(user)
-        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+        from apps.authentication.services.token_service import TokenService
+        access_token, _, _ = TokenService.generate_tokens(user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access_token}')
         self.current_user = user
 
     def assertIsolation(self, method, url, data=None):

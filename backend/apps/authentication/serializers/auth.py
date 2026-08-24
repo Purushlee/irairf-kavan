@@ -44,4 +44,13 @@ class ResetPasswordSerializer(serializers.Serializer):
 class VerifyEmailSerializer(serializers.Serializer):
     token = serializers.CharField(required=True)
 
+class MFAVerifySerializer(serializers.Serializer):
+    code = serializers.CharField(required=True)
+
+class MFADisableSerializer(serializers.Serializer):
+    password = serializers.CharField(required=True, write_only=True)
+
+class MFABackupCodesSerializer(serializers.Serializer):
+    password = serializers.CharField(required=True, write_only=True)
+
 

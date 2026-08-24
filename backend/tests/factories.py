@@ -8,7 +8,10 @@ from apps.policies.models import Policy
 import uuid
 
 def create_tenant(name, slug, plan='FREE'):
-    return Tenant.objects.create(name=name, slug=slug, plan=plan)
+    tenant = Tenant.objects.create(name=name, slug=slug, plan=plan, status='ACTIVE')
+    from apps.tenants.models import TenantSettings
+    TenantSettings.objects.get_or_create(tenant=tenant)
+    return tenant
 
 def create_user(tenant, email, role, password='password123'):
     user = User.objects.create_user(
@@ -17,10 +20,10 @@ def create_user(tenant, email, role, password='password123'):
         first_name=email.split('@')[0],
         role=role,
     )
-    user.tenant = tenant
+    user.tenant_id = tenant.id
     user.status = 'ACTIVE'
-    user.save(update_fields=['tenant', 'status'])
-    UserProfile.objects.create(user=user)
+    user.save(update_fields=['tenant_id', 'status'])
+    UserProfile.objects.get_or_create(user=user)
     return user
 
 def create_super_admin(email, password='password123'):
@@ -33,7 +36,7 @@ def create_super_admin(email, password='password123'):
     user.role = 'SUPER_ADMIN'
     user.status = 'ACTIVE'
     user.save(update_fields=['role', 'status'])
-    UserProfile.objects.create(user=user)
+    UserProfile.objects.get_or_create(user=user)
     return user
 
 def create_device(tenant, hostname, os_name='Windows', ip_address='192.168.1.1'):

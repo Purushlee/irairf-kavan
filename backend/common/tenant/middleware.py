@@ -33,6 +33,24 @@ class TenantContextMiddleware:
     def _resolve_tenant(self, request) -> None:
         user = getattr(request, 'user', None)
         if user is None or not user.is_authenticated:
+            auth_header = request.META.get('HTTP_AUTHORIZATION', '')
+            if auth_header.startswith('Bearer '):
+                try:
+                    from apps.authentication.authentication import JWTAuthentication
+                    authenticator = JWTAuthentication()
+                    auth_result = authenticator.authenticate(request)
+                    if auth_result:
+                        user, _ = auth_result
+                        request.user = user
+                except Exception:
+                    pass
+
+        if user is None or not user.is_authenticated:
+            return
+
+        if getattr(user, 'role', None) == 'SUPER_ADMIN':
+            from .context import set_global_context
+            set_global_context(True)
             return
 
         tenant_id = getattr(user, 'tenant_id', None)
@@ -44,4 +62,4 @@ class TenantContextMiddleware:
             tenant = Tenant.objects.get(id=tenant_id, status='ACTIVE')
             set_current_tenant(tenant)
         except Exception:
-            pass  # No tenant context — SUPER_ADMIN or unresolved
+            pass  # No tenant context — unresolved

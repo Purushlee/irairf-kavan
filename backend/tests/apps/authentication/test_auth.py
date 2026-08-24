@@ -29,7 +29,9 @@ class TestAuthentication:
 
     def test_user_login_success(self, client):
         # Register user first
-        User.objects.create_user(email="test@example.com", password="SecurePassword123!")
+        user = User.objects.create_user(email="test@example.com", password="SecurePassword123!")
+        user.status = 'ACTIVE'
+        user.save()
         
         login_data = {
             "email": "test@example.com",

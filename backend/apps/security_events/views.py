@@ -9,10 +9,7 @@ class SecurityEventViewSet(ReadOnlyModelViewSet):
     permission_classes = [IsSecurityAnalystOrAbove]
 
     def get_queryset(self):
-        user = self.request.user
         qs = SecurityEvent.objects.all()
-        if getattr(user, 'role', None) != 'SUPER_ADMIN':
-            qs = qs.filter(tenant_id=user.tenant_id)
         severity = self.request.query_params.get('severity')
         if severity:
             qs = qs.filter(severity=severity)

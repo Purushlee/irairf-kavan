@@ -3,7 +3,7 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from common.models.mixins import TimestampMixin, UUIDMixin
+from common.models.mixins import TimestampMixin, UUIDMixin, TenantIsolationMixin
 
 
 class PolicyType(models.TextChoices):
@@ -15,12 +15,11 @@ class PolicyType(models.TextChoices):
     RATE_LIMIT  = 'RATE_LIMIT',  _('Rate Limit Policy')
 
 
-class Policy(UUIDMixin, TimestampMixin):
+class Policy(TenantIsolationMixin, UUIDMixin, TimestampMixin):
     """
     Zero Trust policy defining access conditions and actions.
     Example: Require MFA + Trusted Device for SECURITY_ANALYST role.
     """
-    tenant      = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='policies')
     name        = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     policy_type = models.CharField(max_length=20, choices=PolicyType.choices, db_index=True)

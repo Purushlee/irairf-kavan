@@ -19,9 +19,9 @@ class JWTAuthentication(BaseAuthentication):
             payload = TokenService.validate_access_token(token)
             user_id = payload.get('sub')
             user = User.objects.get(id=user_id)
-            if not user.is_active:
-                raise AuthenticationFailed("User account is disabled.")
-            return (user, token)
+            if not user.is_fully_active:
+                raise AuthenticationFailed("User account is inactive or disabled.")
+            return (user, payload)
         except TokenException as e:
             raise AuthenticationFailed(str(e))
         except User.DoesNotExist:

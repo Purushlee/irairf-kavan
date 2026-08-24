@@ -120,6 +120,7 @@ class AuthConfig:
     MFA_TOTP_PERIOD: int = 30   # seconds
     MFA_TOTP_VALID_WINDOW: int = 1  # ±1 step tolerance
     MFA_BACKUP_CODES_COUNT: int = 10
+    MFA_ENCRYPTION_KEY: str = env("MFA_ENCRYPTION_KEY", default="")
 
     # --------------------------------------------------------
     # Rate Limiting (per endpoint)

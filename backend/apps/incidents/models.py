@@ -5,7 +5,7 @@ import uuid
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from common.models.mixins import TimestampMixin, UUIDMixin
+from common.models.mixins import TimestampMixin, UUIDMixin, TenantIsolationMixin
 from apps.security_events.models import Severity
 
 
@@ -16,9 +16,8 @@ class IncidentStatus(models.TextChoices):
     CLOSED      = 'CLOSED',      _('Closed')
 
 
-class Incident(UUIDMixin, TimestampMixin):
+class Incident(TenantIsolationMixin, UUIDMixin, TimestampMixin):
     """A security incident aggregating one or more security events."""
-    tenant      = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='incidents')
     title       = models.CharField(max_length=255)
     description = models.TextField()
     severity    = models.CharField(max_length=10, choices=Severity.choices, default=Severity.MEDIUM, db_index=True)

@@ -69,6 +69,8 @@ class TenantMixin(models.Model):
         abstract = True
 
 
+from common.tenant.managers import TenantScopedManager
+
 class TenantIsolationMixin(models.Model):
     """
     Full multi-tenant isolation mixin for KAVAN Platform models.
@@ -83,19 +85,29 @@ class TenantIsolationMixin(models.Model):
     tenant = models.ForeignKey(
         'tenants.Tenant',
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         db_index=True,
         related_name='+',
         verbose_name='Tenant',
         help_text='The tenant this record belongs to. Never null.',
     )
 
+    objects = TenantScopedManager()
+
     class Meta:
         abstract = True
 
     def save(self, *args, **kwargs):
-        if not self.tenant_id:
-            from common.tenant.context import get_current_tenant
+        from common.tenant.context import get_current_tenant
+        if self._state.adding:
             tenant = get_current_tenant()
             if tenant:
                 self.tenant = tenant
+        else:
+            # Enforce tenant immutability on update
+            original = type(self).objects.unscoped().filter(pk=self.pk).first()
+            if original and original.tenant_id != self.tenant_id:
+                from rest_framework.exceptions import ValidationError
+                raise ValidationError("Tenant ownership is immutable after creation.")
         super().save(*args, **kwargs)

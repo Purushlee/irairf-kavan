@@ -2,7 +2,13 @@
 KAVAN v6.0 — Permission Constants (Layer 4 RBAC Placeholder)
 """
 
-from enum import unique, StrEnum
+from enum import unique
+try:
+    from enum import StrEnum
+except ImportError:
+    from enum import Enum
+    class StrEnum(str, Enum):
+        pass
 
 
 @unique

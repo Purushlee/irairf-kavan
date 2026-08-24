@@ -46,4 +46,17 @@ export const ENDPOINTS = {
   AUDIT: {
     LIST: '/audit/',
   },
+  PRODUCTS: {
+    CATEGORIES:      '/products/categories/',
+    CATEGORY_DETAIL: (slug: string) => `/products/categories/${slug}/`,
+    LIST:            '/products/products/',
+    DETAIL:          (slug: string) => `/products/products/${slug}/`,
+    DEPENDENCIES:    (slug: string) => `/products/products/${slug}/dependencies/`,
+    VERSIONS:        '/products/versions/',
+    VERSION_DETAIL:  (id: string) => `/products/versions/${id}/`,
+    VERSION_PUBLISH: (id: string) => `/products/versions/${id}/publish/`,
+    VERSION_YANK:    (id: string) => `/products/versions/${id}/yank/`,
+    VERSION_DEPRECATE: (id: string) => `/products/versions/${id}/deprecate/`,
+    ASSIGNMENTS:     '/products/assignments/',
+  },
 } as const;

@@ -22,6 +22,7 @@ import { IncidentsPage }       from './modules/security/IncidentsPage';
 import { PoliciesPage }        from './modules/security/PoliciesPage';
 import { AuditLogPage }        from './modules/audit/AuditLogPage';
 import { SettingsPage }        from './modules/settings/SettingsPage';
+import { ProductsPage }        from './modules/products/ProductsPage';
 
 function App() {
   return (
@@ -55,6 +56,7 @@ function App() {
             <Route path="/security/policies"   element={<PoliciesPage />} />
 
             {/* Platform */}
+            <Route path="/products" element={<ProductsPage />} />
             <Route
               path="/audit"
               element={

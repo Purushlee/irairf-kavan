@@ -19,7 +19,7 @@ class UserListSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'email', 'first_name', 'last_name', 'role',
-            'status', 'last_login_at', 'mfa_enabled', 'display_name', 'created_at',
+            'status', 'last_login_at', 'mfa_enabled', 'display_name', 'tenant_id', 'created_at',
         ]
 
     def get_mfa_enabled(self, obj):
@@ -41,20 +41,20 @@ class UserDetailSerializer(serializers.ModelSerializer):
             'status', 'email_verified', 'last_login_at', 'last_login_ip',
             'failed_login_count', 'tenant_id', 'profile', 'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'email', 'last_login_at', 'last_login_ip', 'failed_login_count']
+        read_only_fields = ['id', 'email', 'last_login_at', 'last_login_ip', 'failed_login_count', 'tenant_id', 'role']
 
 
 class UserCreateSerializer(serializers.Serializer):
     email       = serializers.EmailField()
-    first_name  = serializers.CharField(max_length=64)
+    first_name  = serializers.CharField(max_length=64, required=False, default='')
     last_name   = serializers.CharField(max_length=64, required=False, default='')
-    role        = serializers.CharField(max_length=30)
+    role        = serializers.ChoiceField(choices=User.Role.choices)
     password    = serializers.CharField(write_only=True)
     tenant_id   = serializers.UUIDField(required=False, allow_null=True)
 
 
 class AssignRoleSerializer(serializers.Serializer):
-    role = serializers.CharField(max_length=30)
+    role = serializers.ChoiceField(choices=User.Role.choices)
 
 
 class UserSessionSerializer(serializers.ModelSerializer):

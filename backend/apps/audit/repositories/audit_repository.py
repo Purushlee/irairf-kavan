@@ -5,4 +5,4 @@ class AuditRepository(BaseRepository):
     model = AuditEvent
     
     def get_events_for_user(self, user_id: str):
-        return self.filter(user_id=user_id)
+        return self.get_queryset().filter(user_id=user_id)

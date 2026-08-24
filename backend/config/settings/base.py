@@ -84,6 +84,8 @@ LOCAL_APPS = [
     "apps.dashboard.apps.DashboardConfig",
     # ---- Audit & Intrusion Logging ----
     "apps.audit.apps.AuditConfig",
+    # ---- Platform Modules ----
+    "apps.products.apps.ProductsConfig",
     # ---- Deprecated (kept for migration safety) ----
     "apps.catalog.apps.CatalogConfig",
     "apps.orders.apps.OrdersConfig",
@@ -127,6 +129,8 @@ MIDDLEWARE = [
 # ============================================================
 
 ROOT_URLCONF = "config.urls"
+
+FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
 
 # ============================================================
 # TEMPLATES

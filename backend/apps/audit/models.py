@@ -87,6 +87,20 @@ class AuditEventType(models.TextChoices):
     ORDER_CANCELLED       = "ORDER_CANCELLED",        _("Order Cancelled")
     STOCK_ADJUSTED        = "STOCK_ADJUSTED",         _("Stock Adjusted")
 
+    # Tenant Operations
+    TENANT_CREATED        = "TENANT_CREATED",         _("Tenant Created")
+
+    # Device & Agent Operations
+    DEVICE_REGISTERED           = "DEVICE_REGISTERED",           _("Device Registered")
+    DEVICE_ENROLLMENT_STARTED   = "DEVICE_ENROLLMENT_STARTED",   _("Device Enrollment Started")
+    DEVICE_ENROLLED             = "DEVICE_ENROLLED",             _("Device Enrolled")
+    DEVICE_ENROLLMENT_FAILED    = "DEVICE_ENROLLMENT_FAILED",    _("Device Enrollment Failed")
+    AGENT_CREDENTIAL_ISSUED     = "AGENT_CREDENTIAL_ISSUED",     _("Agent Credential Issued")
+    AGENT_CREDENTIAL_REVOKED    = "AGENT_CREDENTIAL_REVOKED",    _("Agent Credential Revoked")
+    DEVICE_BLOCKED              = "DEVICE_BLOCKED",              _("Device Blocked")
+    DEVICE_UNBLOCKED            = "DEVICE_UNBLOCKED",            _("Device Unblocked")
+    DEVICE_REVOKED              = "DEVICE_REVOKED",              _("Device Revoked")
+
 
 # ============================================================
 # AUDIT EVENT MODEL

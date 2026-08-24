@@ -4,7 +4,7 @@ from django.urls import reverse
 class PrivilegeEscalationTests(SecurityTestCaseMixin):
     def test_enduser_cannot_escalate_to_super_admin(self):
         self.authenticate(self.user_a)
-        url = reverse('users-detail', args=[self.user_a.id])
+        url = reverse('api_v1:user-detail', args=[self.user_a.id])
         # Even if they can PATCH their own profile, they shouldn't be able to change role
         response = self.client.patch(url, data={"role": "SUPER_ADMIN"}, format='json')
         
@@ -15,7 +15,7 @@ class PrivilegeEscalationTests(SecurityTestCaseMixin):
 
     def test_tenant_admin_cannot_escalate_to_super_admin(self):
         self.authenticate(self.admin_a)
-        url = reverse('users-detail', args=[self.admin_a.id])
+        url = reverse('api_v1:user-detail', args=[self.admin_a.id])
         
         # Try to change own role
         self.client.patch(url, data={"role": "SUPER_ADMIN"}, format='json')
@@ -25,7 +25,7 @@ class PrivilegeEscalationTests(SecurityTestCaseMixin):
 
     def test_tenant_admin_cannot_create_super_admin(self):
         self.authenticate(self.admin_a)
-        url = reverse('users-list')
+        url = reverse('api_v1:user-list')
         
         # Try to create a SUPER_ADMIN
         response = self.client.post(url, data={

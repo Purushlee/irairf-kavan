@@ -128,3 +128,58 @@ export const securityService = {
   togglePolicy: async (id: string) =>
     apiClient.post(ENDPOINTS.SECURITY.POLICY_TOGGLE(id)),
 };
+
+// ── Product Registry (Phase 7) ────────────────────────────────────────────
+import type { Product, ProductCategory, ProductVersion } from '@/types/platform';
+
+export const productService = {
+  // Categories
+  listCategories: async (): Promise<ProductCategory[]> => {
+    const { data } = await apiClient.get(ENDPOINTS.PRODUCTS.CATEGORIES);
+    if (Array.isArray(data?.data)) return data.data;
+    if (Array.isArray(data?.results)) return data.results;
+    if (Array.isArray(data)) return data;
+    return [];
+  },
+
+  // Products
+  listProducts: async (): Promise<Product[]> => {
+    const { data } = await apiClient.get(ENDPOINTS.PRODUCTS.LIST);
+    if (Array.isArray(data?.data)) return data.data;
+    if (Array.isArray(data?.results)) return data.results;
+    if (Array.isArray(data)) return data;
+    return [];
+  },
+  getProduct: async (slug: string): Promise<Product> => {
+    const { data } = await apiClient.get(ENDPOINTS.PRODUCTS.DETAIL(slug));
+    return data?.data ?? data;
+  },
+  createProduct: async (payload: Partial<Product> & { category_id?: string }): Promise<Product> => {
+    const { data } = await apiClient.post(ENDPOINTS.PRODUCTS.LIST, payload);
+    return data?.data ?? data;
+  },
+  updateProduct: async (slug: string, payload: Partial<Product>): Promise<Product> => {
+    const { data } = await apiClient.patch(ENDPOINTS.PRODUCTS.DETAIL(slug), payload);
+    return data?.data ?? data;
+  },
+
+  // Versions
+  listVersions: async (productId?: string): Promise<ProductVersion[]> => {
+    const params = productId ? { product: productId } : undefined;
+    const { data } = await apiClient.get(ENDPOINTS.PRODUCTS.VERSIONS, { params });
+    if (Array.isArray(data?.data)) return data.data;
+    if (Array.isArray(data?.results)) return data.results;
+    if (Array.isArray(data)) return data;
+    return [];
+  },
+  createVersion: async (payload: { product: string; version: string; release_notes?: string }): Promise<ProductVersion> => {
+    const { data } = await apiClient.post(ENDPOINTS.PRODUCTS.VERSIONS, payload);
+    return data?.data ?? data;
+  },
+  publishVersion: async (id: string) =>
+    apiClient.post(ENDPOINTS.PRODUCTS.VERSION_PUBLISH(id)),
+  yankVersion: async (id: string, reason: string) =>
+    apiClient.post(ENDPOINTS.PRODUCTS.VERSION_YANK(id), { reason }),
+  deprecateVersion: async (id: string) =>
+    apiClient.post(ENDPOINTS.PRODUCTS.VERSION_DEPRECATE(id)),
+};

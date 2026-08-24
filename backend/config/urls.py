@@ -17,9 +17,19 @@ from config.feature_flags import ENABLE_SWAGGER
 from django.http import JsonResponse
 
 
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
+from common.responses.standard_response import StandardResponse
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
 def health_check(request):
-    """Minimal liveness endpoint (DB/Redis checked via docker-compose healthchecks)."""
-    return JsonResponse({"status": "ok"})
+    """Minimal liveness endpoint."""
+    return StandardResponse.success(
+        data={"status": "healthy"},
+        message="All systems operational.",
+        request=request,
+    )
 
 
 urlpatterns = [

@@ -1,11 +1,10 @@
-
 import React, { useState } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, Building2, Users, ShieldCheck, ShieldAlert,
   FileText, Settings, LogOut, ChevronLeft, ChevronRight,
-  Bell, Cpu, Lock, ClipboardList, Menu,
+  Bell, Cpu, Lock, ClipboardList, Menu, Package,
 } from 'lucide-react';
 import { useAppSelector, useAppDispatch } from '@/hooks/redux';
 import { selectCurrentUser, logout } from '@/store/authSlice';
@@ -15,6 +14,8 @@ interface NavItem {
   to: string;
   label: string;
   icon: React.ReactNode;
+  roles?: string[];
+  exact?: boolean;
 }
 
 interface NavSection {
@@ -24,49 +25,57 @@ interface NavSection {
 
 const NAV_SECTIONS: NavSection[] = [
   {
-    title: '',
+    title: 'OVERVIEW',
     items: [
-      { to: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
-    ],
-  },
-  {
-    title: 'IDENTITY',
-    items: [
-      { to: '/tenants', label: 'Tenants',       icon: <Building2 className="h-4 w-4" /> },
-      { to: '/users',   label: 'Users',          icon: <Users className="h-4 w-4" /> },
-      { to: '/roles',   label: 'Roles',          icon: <Lock className="h-4 w-4" /> },
-      { to: '/devices', label: 'Devices',        icon: <Cpu className="h-4 w-4" /> },
+      { to: '/dashboard', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
     ],
   },
   {
     title: 'SECURITY',
     items: [
-      { to: '/security',            label: 'Overview',   icon: <ShieldCheck className="h-4 w-4" /> },
-      { to: '/security/incidents',  label: 'Incidents',  icon: <ShieldAlert className="h-4 w-4" /> },
-      { to: '/security/policies',   label: 'Policies',   icon: <FileText className="h-4 w-4" /> },
+      { to: '/security/incidents', label: 'Incidents',      icon: <ShieldAlert className="h-4 w-4" />, exact: true },
+      { to: '/security',           label: 'Security Events', icon: <ShieldCheck className="h-4 w-4" />, exact: true },
+      { to: '/security/policies',  label: 'Policies',        icon: <FileText className="h-4 w-4" />,    exact: true },
     ],
   },
   {
-    title: 'PLATFORM',
+    title: 'INFRASTRUCTURE',
     items: [
-      { to: '/audit',    label: 'Audit Logs', icon: <ClipboardList className="h-4 w-4" /> },
-      { to: '/settings', label: 'Settings',   icon: <Settings className="h-4 w-4" /> },
+      { to: '/devices',  label: 'Devices & Agents', icon: <Cpu className="h-4 w-4" /> },
+      { to: '/products', label: 'Products',          icon: <Package className="h-4 w-4" />, roles: ['SUPER_ADMIN'] },
+    ],
+  },
+  {
+    title: 'IDENTITY',
+    items: [
+      { to: '/tenants', label: 'Tenants', icon: <Building2 className="h-4 w-4" />, roles: ['SUPER_ADMIN'] },
+      { to: '/users', label: 'Users', icon: <Users className="h-4 w-4" />, roles: ['SUPER_ADMIN', 'TENANT_ADMIN'] },
+      { to: '/roles', label: 'Roles', icon: <Lock className="h-4 w-4" />, roles: ['SUPER_ADMIN', 'TENANT_ADMIN'] },
+    ],
+  },
+  {
+    title: 'SYSTEM',
+    items: [
+      { to: '/audit', label: 'Audit Logs', icon: <ClipboardList className="h-4 w-4" />, roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'SECURITY_ANALYST'] },
+      { to: '/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
     ],
   },
 ];
 
-const SideNavLink: React.FC<NavItem & { collapsed: boolean }> = ({ to, label, icon, collapsed }) => {
+const SideNavLink: React.FC<NavItem & { collapsed: boolean }> = ({ to, label, icon, collapsed, exact }) => {
   const location = useLocation();
-  const active = location.pathname === to || location.pathname.startsWith(to + '/');
+  const active = exact
+    ? location.pathname === to
+    : location.pathname === to || location.pathname.startsWith(to + '/');
 
   return (
     <Link to={to}>
       <motion.div
-        whileHover={{ x: collapsed ? 0 : 2 }}
-        className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150 ${
+        whileHover={{ y: -1 }}
+        className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200 ${
           active
-            ? 'bg-primary/10 text-primary border border-primary/20'
-            : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
+            ? 'bg-[#0B0F14] text-amber-500 border border-amber-500/20 shadow-neu-inset'
+            : 'text-slate-500 hover:text-slate-200 hover:bg-[#0d1117] border border-transparent'
         }`}
         title={collapsed ? label : undefined}
       >
@@ -86,7 +95,7 @@ const SideNavLink: React.FC<NavItem & { collapsed: boolean }> = ({ to, label, ic
         {active && !collapsed && (
           <motion.div
             layoutId="active-pill"
-            className="ml-auto w-1.5 h-1.5 rounded-full bg-primary"
+            className="ml-auto w-1.5 h-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]"
           />
         )}
       </motion.div>
@@ -119,9 +128,9 @@ export const KavanLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-[#0B0F14] text-slate-100 flex flex-col">
       {/* Top Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/60 bg-slate-900/80 backdrop-blur-md h-14 flex items-center px-4 gap-4">
+      <header className="sticky top-0 z-40 border-b border-slate-900/40 bg-[#111821] shadow-neu-raised h-14 flex items-center px-4 gap-4">
         <button
           onClick={() => setCollapsed(c => !c)}
           className="p-1.5 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors md:hidden"
@@ -131,7 +140,7 @@ export const KavanLayout: React.FC = () => {
 
         {/* Brand */}
         <Link to="/dashboard" className="flex items-center gap-2 select-none">
-          <div className="kavan-sidebar-logo">
+          <div className="kavan-sidebar-logo rounded-md border border-slate-900/60 shadow-neu-raised bg-[#111821]">
             <span className="kavan-sidebar-k">K</span>
           </div>
           <AnimatePresence>
@@ -151,26 +160,26 @@ export const KavanLayout: React.FC = () => {
 
         <div className="ml-auto flex items-center gap-3">
           {/* Notification Bell */}
-          <button className="relative p-1.5 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors">
+          <button className="relative p-1.5 rounded-lg text-slate-400 hover:text-slate-100 bg-[#0B0F14] hover:bg-[#111821] shadow-neu-inset hover:shadow-neu-button border border-transparent hover:border-slate-800/40 transition-colors">
             <Bell className="h-4 w-4" />
           </button>
 
           {/* User avatar */}
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-xs font-bold text-primary">
+          <div className="flex items-center gap-2 bg-[#0B0F14] rounded-xl px-3 py-1 border border-slate-900/40 shadow-neu-inset">
+            <div className="h-6 w-6 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-[10px] font-bold text-amber-500">
               {initials}
             </div>
             <div className="hidden sm:block">
-              <p className="text-xs font-medium text-slate-200 leading-none">
+              <p className="text-[11px] font-medium text-slate-200 leading-none">
                 {user?.first_name || user?.email?.split('@')[0]}
               </p>
-              <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded mt-0.5 inline-block ${roleColor[user?.role ?? ''] ?? 'text-slate-400 bg-slate-800'}`}>
+              <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded mt-0.5 inline-block ${roleColor[user?.role ?? ''] ?? 'text-slate-400 bg-slate-800'}`}>
                 {user?.role?.replace('_', ' ')}
               </span>
             </div>
           </div>
 
-          <Button variant="ghost" size="icon" onClick={handleLogout} title="Log out" className="text-slate-400 hover:text-slate-100">
+          <Button variant="ghost" size="icon" onClick={handleLogout} title="Log out" className="text-slate-400 hover:text-slate-100 bg-[#0B0F14] hover:bg-[#111821] shadow-neu-inset hover:shadow-neu-button border border-transparent hover:border-slate-800/40 transition-colors h-8 w-8">
             <LogOut className="h-4 w-4" />
           </Button>
         </div>
@@ -181,25 +190,32 @@ export const KavanLayout: React.FC = () => {
         <motion.aside
           animate={{ width: collapsed ? 64 : 220 }}
           transition={{ duration: 0.2, ease: 'easeInOut' }}
-          className="hidden md:flex flex-col border-r border-slate-800/60 bg-slate-900/50 overflow-hidden flex-shrink-0"
+          className="hidden md:flex flex-col border-r border-slate-900/40 bg-[#0B0F14] shadow-neu-inset overflow-hidden flex-shrink-0"
         >
           <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-1">
-            {NAV_SECTIONS.map((section, si) => (
-              <div key={si} className="mb-3">
-                {section.title && !collapsed && (
-                  <p className="px-3 mb-1 text-[10px] font-semibold tracking-widest text-slate-600 uppercase">
-                    {section.title}
-                  </p>
-                )}
-                {section.items.map((item) => (
-                  <SideNavLink key={item.to} {...item} collapsed={collapsed} />
-                ))}
-              </div>
-            ))}
+            {NAV_SECTIONS.map((section, si) => {
+              const visibleItems = section.items.filter(item => 
+                !item.roles || (user?.role && item.roles.includes(user.role))
+              );
+              if (visibleItems.length === 0) return null;
+
+              return (
+                <div key={si} className="mb-3">
+                  {section.title && !collapsed && (
+                    <p className="px-3 mb-1 text-[10px] font-semibold tracking-widest text-slate-600 uppercase">
+                      {section.title}
+                    </p>
+                  )}
+                  {visibleItems.map((item) => (
+                    <SideNavLink key={item.to} {...item} collapsed={collapsed} />
+                  ))}
+                </div>
+              );
+            })}
           </nav>
 
           {/* Collapse toggle */}
-          <div className="p-2 border-t border-slate-800/60">
+          <div className="p-2 border-t border-slate-900/40">
             <button
               onClick={() => setCollapsed(c => !c)}
               className="w-full flex items-center justify-center p-2 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors"
@@ -210,7 +226,7 @@ export const KavanLayout: React.FC = () => {
         </motion.aside>
 
         {/* Main content */}
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto bg-[#0B0F14]">
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}
@@ -218,7 +234,7 @@ export const KavanLayout: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.15 }}
-              className="min-h-full"
+              className="min-h-full p-6"
             >
               <Outlet />
             </motion.div>

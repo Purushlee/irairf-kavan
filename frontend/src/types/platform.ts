@@ -108,3 +108,56 @@ export interface ActivityEvent {
   success: boolean;
   created_at: string;
 }
+
+// ── Product Registry (Phase 7) ─────────────────────────────────────────────
+
+export type ProductType = 'SECURITY' | 'MONITORING' | 'COMPLIANCE' | 'NETWORK' | 'IDENTITY' | 'OTHER';
+export type VersionStatus = 'DRAFT' | 'PUBLISHED' | 'DEPRECATED' | 'YANKED';
+export type AssignmentStatus = 'ACTIVE' | 'SUSPENDED' | 'TRIAL';
+export type HealthStatus = 'HEALTHY' | 'DEGRADED' | 'DOWN' | 'UNKNOWN';
+
+export interface ProductCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+}
+
+export interface ProductVersionLight {
+  id: string;
+  version: string;
+  status: VersionStatus;
+  published_at?: string;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  product_type: ProductType;
+  category?: ProductCategory;
+  current_version?: ProductVersionLight;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ProductVersion {
+  id: string;
+  product: string;
+  version: string;
+  release_notes?: string;
+  status: VersionStatus;
+  published_at?: string;
+  created_at: string;
+}
+
+export interface TenantProductAssignment {
+  id: string;
+  product: string;
+  tenant: string;
+  assigned_version?: string;
+  status: AssignmentStatus;
+  created_at: string;
+}
+

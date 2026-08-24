@@ -4,7 +4,7 @@ from django.urls import reverse
 class DeviceIsolationTests(SecurityTestCaseMixin):
     def test_tenant_admin_cannot_access_other_tenant_devices(self):
         self.authenticate(self.admin_a)
-        url = reverse('devices-detail', args=[self.device_b.id])
+        url = reverse('api_v1:device-detail', args=[self.device_b.id])
         
         # We expect 404 for IDOR protection
         self.assertIsolation('get', url)
@@ -17,7 +17,7 @@ class DeviceIsolationTests(SecurityTestCaseMixin):
 
     def test_tenant_admin_can_access_own_devices(self):
         self.authenticate(self.admin_a)
-        url = reverse('devices-detail', args=[self.device_a.id])
+        url = reverse('api_v1:device-detail', args=[self.device_a.id])
         
         response = self.client.get(url, format='json')
         self.assertEqual(response.status_code, 200)

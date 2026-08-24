@@ -13,10 +13,7 @@ class IncidentViewSet(ModelViewSet):
     permission_classes = [IsSecurityAnalystOrAbove]
 
     def get_queryset(self):
-        user = self.request.user
         qs = Incident.objects.all()
-        if getattr(user, 'role', None) != 'SUPER_ADMIN':
-            qs = qs.filter(tenant_id=user.tenant_id)
         sev = self.request.query_params.get('severity')
         if sev:
             qs = qs.filter(severity=sev)
@@ -31,7 +28,7 @@ class IncidentViewSet(ModelViewSet):
         return IncidentListSerializer
 
     def perform_create(self, serializer):
-        serializer.save(tenant_id=self.request.user.tenant_id)
+        serializer.save()
 
     @action(detail=True, methods=['post'])
     def resolve(self, request, pk=None):

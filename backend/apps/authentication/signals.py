@@ -1,7 +1,9 @@
-"""
-KAVAN -- Authentication Signals
-============================================================
-Reserved for authentication-related side effects.
-(The UserProfile-creation signal was removed along with the
-`profiles` app, which is out of scope for this lean spec build.)
-"""
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+from apps.authentication.models import User
+from apps.accounts.models import UserProfile
+
+@receiver(post_save, sender=User)
+def create_user_profile(sender, instance, created, **kwargs):
+    if created:
+        UserProfile.objects.get_or_create(user=instance)

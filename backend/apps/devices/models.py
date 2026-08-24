@@ -10,7 +10,7 @@ import uuid
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from common.models.mixins import TimestampMixin, UUIDMixin
+from common.models.mixins import TimestampMixin, UUIDMixin, TenantIsolationMixin
 
 
 class DeviceStatus(models.TextChoices):
@@ -21,16 +21,34 @@ class DeviceStatus(models.TextChoices):
     PENDING      = 'PENDING',      _('Pending Approval')
 
 
-class Device(UUIDMixin, TimestampMixin):
+class EnrollmentStatus(models.TextChoices):
+    PENDING  = 'PENDING',  _('Pending')
+    ENROLLED = 'ENROLLED', _('Enrolled')
+    REVOKED  = 'REVOKED',  _('Revoked')
+
+
+class OperationalStatus(models.TextChoices):
+    OFFLINE  = 'OFFLINE',  _('Offline')
+    ONLINE   = 'ONLINE',   _('Online')
+    DEGRADED = 'DEGRADED', _('Degraded')
+    BLOCKED  = 'BLOCKED',  _('Blocked')
+
+
+class Device(TenantIsolationMixin, UUIDMixin, TimestampMixin):
     """A registered device under a tenant."""
-    tenant        = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='devices')
-    device_id     = models.CharField(max_length=255, unique=True, db_index=True, verbose_name=_('Device Fingerprint'))
-    hostname      = models.CharField(max_length=255, verbose_name=_('Hostname'))
-    os            = models.CharField(max_length=100, blank=True, verbose_name=_('Operating System'))
-    agent_version = models.CharField(max_length=50, blank=True, verbose_name=_('Agent Version'))
-    ip_address    = models.GenericIPAddressField(null=True, blank=True)
-    last_seen     = models.DateTimeField(null=True, blank=True, db_index=True)
-    status        = models.CharField(max_length=20, choices=DeviceStatus.choices, default=DeviceStatus.PENDING, db_index=True)
+    device_id          = models.CharField(max_length=255, unique=True, db_index=True, verbose_name=_('Device Fingerprint'))
+    hostname           = models.CharField(max_length=255, verbose_name=_('Hostname'))
+    os                 = models.CharField(max_length=100, blank=True, verbose_name=_('Operating System'))
+    agent_version      = models.CharField(max_length=50, blank=True, verbose_name=_('Agent Version'))
+    ip_address         = models.GenericIPAddressField(null=True, blank=True)
+    last_seen          = models.DateTimeField(null=True, blank=True, db_index=True)
+    status             = models.CharField(max_length=20, choices=DeviceStatus.choices, default=DeviceStatus.PENDING, db_index=True)
+    
+    # Separated States (Phase 6)
+    enrollment_status  = models.CharField(max_length=20, choices=EnrollmentStatus.choices, default=EnrollmentStatus.PENDING, db_index=True)
+    operational_status = models.CharField(max_length=20, choices=OperationalStatus.choices, default=OperationalStatus.OFFLINE, db_index=True)
+    fingerprint_hash   = models.CharField(max_length=64, blank=True, null=True, db_index=True)
+
     risk_score    = models.PositiveSmallIntegerField(default=0, help_text='0–100 risk score. 0=safe, 100=critical.')
     registered_by = models.ForeignKey('authentication.User', on_delete=models.SET_NULL, null=True)
     is_trusted    = models.BooleanField(default=False)
@@ -42,7 +60,7 @@ class Device(UUIDMixin, TimestampMixin):
         ordering = ['-last_seen']
 
     def __str__(self):
-        return f'{self.hostname} ({self.status})'
+        return f'{self.hostname} ({self.operational_status})'
 
     @property
     def risk_level(self):
@@ -53,6 +71,29 @@ class Device(UUIDMixin, TimestampMixin):
         elif self.risk_score >= 31:
             return 'MEDIUM'
         return 'LOW'
+
+
+class DeviceEnrollmentToken(UUIDMixin, TimestampMixin):
+    device      = models.OneToOneField(Device, on_delete=models.CASCADE, related_name='enrollment_token')
+    token_hash  = models.CharField(max_length=64, db_index=True)
+    expires_at  = models.DateTimeField(db_index=True)
+    is_used     = models.BooleanField(default=False, db_index=True)
+
+    class Meta:
+        db_table = 'kavan_device_enrollment_tokens'
+        verbose_name = _('Device Enrollment Token')
+
+
+class AgentIdentity(UUIDMixin, TimestampMixin):
+    device          = models.OneToOneField(Device, on_delete=models.CASCADE, related_name='agent_identity')
+    credential_hash = models.CharField(max_length=64, db_index=True)
+    issued_at       = models.DateTimeField(auto_now_add=True)
+    expires_at      = models.DateTimeField(null=True, blank=True)
+    status          = models.CharField(max_length=20, choices=[('ACTIVE', 'Active'), ('REVOKED', 'Revoked'), ('EXPIRED', 'Expired')], default='ACTIVE', db_index=True)
+
+    class Meta:
+        db_table = 'kavan_agent_identities'
+        verbose_name = _('Agent Identity')
 
 
 class AgentHeartbeat(TimestampMixin):

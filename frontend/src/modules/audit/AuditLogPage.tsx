@@ -26,30 +26,29 @@ export const AuditLogPage: React.FC = () => {
   );
 
   return (
-    <div className="px-6 py-8 max-w-7xl mx-auto">
-      <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between mb-6">
+    <div className="space-y-6">
+      <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <ClipboardList className="h-6 w-6 text-slate-400" />
+          <ClipboardList className="h-6 w-6 text-amber-500" />
           <div>
-            <h1 className="text-xl font-bold text-slate-100">Audit Logs</h1>
-            <p className="text-slate-500 text-xs">Immutable IAM event trail — append-only</p>
+            <h1 className="text-2xl font-black text-slate-100 tracking-tight leading-none">Audit Logs</h1>
+            <p className="text-slate-500 text-xs mt-1">Immutable IAM event trail — append-only security logs</p>
           </div>
         </div>
-        <Button variant="outline" size="sm" className="gap-2 border-slate-700 text-slate-400">
+        <Button variant="outline" size="sm" className="gap-2">
           <Download className="h-3.5 w-3.5" /> Export
         </Button>
       </motion.div>
 
-      <div className="mb-4">
+      <div className="max-w-sm">
         <Input
           placeholder="Search by event type or user email..."
           value={search}
           onChange={e => setSearch(e.target.value)}
-          className="bg-slate-900 border-slate-700 text-slate-200 max-w-sm"
         />
       </div>
 
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-slate-800 overflow-hidden">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-2xl border border-slate-900/60 bg-[#111821] shadow-neu-raised overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow className="border-slate-800 hover:bg-transparent">

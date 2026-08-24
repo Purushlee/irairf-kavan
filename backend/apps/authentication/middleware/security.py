@@ -25,6 +25,7 @@ class AuthenticationValidationMiddleware(MiddlewareMixin):
                     user = User.objects.filter(id=user_id).first()
                     if user:
                         request.user = user
+                        request.auth = payload
                         
             except TokenException as e:
                 return JsonResponse({

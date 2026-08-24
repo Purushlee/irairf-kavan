@@ -8,6 +8,8 @@ class TestAuthSecurity:
     def setup_method(self):
         self.login_url = reverse('api_v1:auth:login')
         self.user = User.objects.create_user(email="security@example.com", password="SecurePassword123!")
+        self.user.status = 'ACTIVE'
+        self.user.save()
 
     def test_sql_injection_attempt(self, client):
         login_data = {

@@ -31,11 +31,17 @@ class TenantScopedManager(models.Manager):
     """
 
     def get_queryset(self):
+        from .context import is_global_context
         qs = TenantScopedQuerySet(self.model, using=self._db)
+        
+        if is_global_context():
+            return qs
+            
         tenant = get_current_tenant()
         if tenant is not None:
             return qs.filter(tenant=tenant)
-        return qs
+            
+        return qs.none() # Fail closed by default when no context is set!
 
     def unscoped(self):
         """Bypass tenant filter — use ONLY for SUPER_ADMIN operations."""

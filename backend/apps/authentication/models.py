@@ -324,6 +324,14 @@ class RefreshToken(TimestampMixin):
         db_index=True,
         verbose_name=_("User"),
     )
+    session = models.ForeignKey(
+        "accounts.UserSession",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="refresh_tokens",
+        verbose_name=_("User Session"),
+    )
     token_hash = models.CharField(
         max_length=64,
         unique=True,

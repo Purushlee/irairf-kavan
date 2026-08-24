@@ -2,7 +2,8 @@ from django.urls import path
 from apps.authentication.views import (
     LoginAPIView, RegisterAPIView, LogoutAPIView, RefreshAPIView,
     ForgotPasswordAPIView, ResetPasswordAPIView, VerifyEmailAPIView,
-    OAuthLoginAPIView
+    OAuthLoginAPIView, MFASetupAPIView, MFAVerifyAPIView,
+    MFADisableAPIView, MFABackupCodesAPIView
 )
 
 app_name = 'authentication'
@@ -16,4 +17,8 @@ urlpatterns = [
     path('reset-password/', ResetPasswordAPIView.as_view(), name='reset-password'),
     path('verify-email/', VerifyEmailAPIView.as_view(), name='verify-email'),
     path('oauth/login/', OAuthLoginAPIView.as_view(), name='oauth-login'),
+    path('mfa/setup/', MFASetupAPIView.as_view(), name='mfa-setup'),
+    path('mfa/verify/', MFAVerifyAPIView.as_view(), name='mfa-verify'),
+    path('mfa/disable/', MFADisableAPIView.as_view(), name='mfa-disable'),
+    path('mfa/backup-codes/', MFABackupCodesAPIView.as_view(), name='mfa-backup-codes'),
 ]

@@ -24,6 +24,7 @@ urlpatterns = [
     path("", include("apps.incidents.urls")),
     path("", include("apps.policies.urls")),
     path("", include("apps.dashboard.urls")),
+    path("", include("apps.products.urls")),
 
     # ---- Deprecated — kept for migration safety ----
     # path("", include("apps.catalog.urls")),

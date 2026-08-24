@@ -7,7 +7,13 @@ These codes allow frontend clients to handle errors programmatically.
 Convention: SCREAMING_SNAKE_CASE
 """
 
-from enum import unique, StrEnum
+from enum import unique
+try:
+    from enum import StrEnum
+except ImportError:
+    from enum import Enum
+    class StrEnum(str, Enum):
+        pass
 
 
 @unique

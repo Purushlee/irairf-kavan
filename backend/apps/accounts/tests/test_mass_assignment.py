@@ -5,7 +5,7 @@ from apps.authentication.models import User
 class MassAssignmentTests(SecurityTestCaseMixin):
     def test_tenant_admin_cannot_assign_user_to_another_tenant(self):
         self.authenticate(self.admin_a)
-        url = reverse('users-list')
+        url = reverse('api_v1:user-list')
         
         # Admin A tries to create a user but supplies Tenant B's ID
         response = self.client.post(url, data={
@@ -28,7 +28,7 @@ class MassAssignmentTests(SecurityTestCaseMixin):
 
     def test_super_admin_can_assign_user_to_specific_tenant(self):
         self.authenticate(self.super_admin)
-        url = reverse('users-list')
+        url = reverse('api_v1:user-list')
         
         response = self.client.post(url, data={
             "email": "legit@gamps.com",
@@ -43,7 +43,7 @@ class MassAssignmentTests(SecurityTestCaseMixin):
 
     def test_tenant_admin_cannot_move_existing_user_to_another_tenant(self):
         self.authenticate(self.admin_a)
-        url = reverse('users-detail', args=[self.dev_a.id])
+        url = reverse('api_v1:user-detail', args=[self.dev_a.id])
         
         response = self.client.patch(url, data={
             "tenant_id": str(self.tenant_b.id)

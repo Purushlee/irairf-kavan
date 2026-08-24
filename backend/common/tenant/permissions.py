@@ -4,12 +4,15 @@ KAVAN v6.0 — Tenant-Level DRF Permissions
 """
 
 from rest_framework.permissions import BasePermission
+from apps.authentication.permissions import IsMFAAuthenticated
 from .context import get_current_tenant
 
 
 class IsSuperAdmin(BasePermission):
     """Allows access only to SUPER_ADMIN role (any tenant)."""
     def has_permission(self, request, view):
+        if not IsMFAAuthenticated().has_permission(request, view):
+            return False
         return (
             request.user and
             request.user.is_authenticated and
@@ -20,6 +23,8 @@ class IsSuperAdmin(BasePermission):
 class IsTenantAdmin(BasePermission):
     """Allows access to TENANT_ADMIN or SUPER_ADMIN of the same tenant."""
     def has_permission(self, request, view):
+        if not IsMFAAuthenticated().has_permission(request, view):
+            return False
         return (
             request.user and
             request.user.is_authenticated and
@@ -43,6 +48,22 @@ class IsSecurityAnalystOrAbove(BasePermission):
     ALLOWED_ROLES = ('SUPER_ADMIN', 'TENANT_ADMIN', 'SECURITY_ANALYST')
 
     def has_permission(self, request, view):
+        if not IsMFAAuthenticated().has_permission(request, view):
+            return False
+        return (
+            request.user and
+            request.user.is_authenticated and
+            getattr(request.user, 'role', None) in self.ALLOWED_ROLES
+        )
+
+
+class IsDeveloperOrAbove(BasePermission):
+    """Allows SUPER_ADMIN, TENANT_ADMIN, SECURITY_ANALYST, DEVELOPER."""
+    ALLOWED_ROLES = ('SUPER_ADMIN', 'TENANT_ADMIN', 'SECURITY_ANALYST', 'DEVELOPER')
+
+    def has_permission(self, request, view):
+        if not IsMFAAuthenticated().has_permission(request, view):
+            return False
         return (
             request.user and
             request.user.is_authenticated and

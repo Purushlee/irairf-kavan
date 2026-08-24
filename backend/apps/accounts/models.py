@@ -24,6 +24,8 @@ class UserProfile(UUIDMixin, TimestampMixin):
     timezone     = models.CharField(max_length=60, default='UTC')
     bio          = models.TextField(blank=True)
     mfa_enabled  = models.BooleanField(default=False)
+    totp_secret  = models.TextField(blank=True, null=True)
+    mfa_backup_codes = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = 'kavan_user_profiles'

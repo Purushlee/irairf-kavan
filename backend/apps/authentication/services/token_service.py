@@ -41,49 +41,91 @@ class TokenService:
             return f.read()
     
     @classmethod
-    def generate_tokens(cls, user: User, device_id: Optional[str] = None, ip_address: Optional[str] = None) -> Tuple[str, str, datetime]:
+    def generate_tokens(cls, user: User, device_id: Optional[str] = None, ip_address: Optional[str] = None, user_agent: Optional[str] = None, mfa_verified: bool = True, purpose: Optional[str] = None) -> Tuple[str, Optional[str], datetime]:
         """
-        Generates a new access token and refresh token pair for a user.
-        Records the refresh token in the database for rotation tracking.
+        Generates a new access token and optional refresh token pair for a user.
+        Atomically records the user session in the database and links the JWT sid claim if not a challenge/setup token.
         """
+        from config.auth_config import AuthConfig
         jti = str(uuid.uuid4())
         now = datetime.now(timezone.utc)
-        expires_at = now + timedelta(seconds=cls.ACCESS_TOKEN_TTL)
         
-        # 1. Generate Access Token (JWT)
-        access_payload = {
-            'iss': cls.ISSUER,
-            'sub': str(user.id),
-            'jti': jti,
-            'iat': int(now.timestamp()),
-            'exp': int(expires_at.timestamp()),
-            'type': 'access',
-            'role': getattr(user, 'role', 'CUSTOMER'),
-        }
+        is_challenge = purpose in ('mfa_challenge', 'mfa_setup_required')
+        if is_challenge:
+            expires_at = now + timedelta(seconds=AuthConfig.MFA_CHALLENGE_TTL)
+        else:
+            expires_at = now + timedelta(seconds=cls.ACCESS_TOKEN_TTL)
         
-        access_token = jwt.encode(access_payload, cls.get_private_key(), algorithm=cls.ALGORITHM)
+        from django.db import transaction
+        from apps.accounts.models import UserSession
         
-        # 2. Generate Refresh Token (Opaque string or JWT, we'll use a secure random UUID)
-        raw_refresh_token = f"{uuid.uuid4().hex}{uuid.uuid4().hex}"
-        refresh_token_hash = cls._hash_token(raw_refresh_token)
-        
-        rt_expires_at = now + timedelta(seconds=cls.REFRESH_TOKEN_TTL)
-        
-        # Store refresh token
-        RefreshToken.objects.create(
-            user=user,
-            token_hash=refresh_token_hash,
-            device_id=device_id,
-            ip_address=ip_address,
-            expires_at=rt_expires_at
-        )
-        
+        if is_challenge:
+            # Challenge tokens do not create a database UserSession or RefreshToken
+            access_payload = {
+                'iss': cls.ISSUER,
+                'sub': str(user.id),
+                'jti': jti,
+                'iat': int(now.timestamp()),
+                'exp': int(expires_at.timestamp()),
+                'type': 'access',
+                'role': getattr(user, 'role', 'CUSTOMER'),
+                'mfa_verified': False,
+                'purpose': purpose,
+            }
+            access_token = jwt.encode(access_payload, cls.get_private_key(), algorithm=cls.ALGORITHM)
+            return access_token, None, expires_at
+            
+        with transaction.atomic():
+            # 1. Create UserSession
+            session_key = uuid.uuid4().hex
+            user_session = UserSession.objects.create(
+                user=user,
+                session_key=session_key,
+                ip_address=ip_address,
+                user_agent=user_agent or "",
+                is_active=True,
+                tenant_id=user.tenant_id,
+            )
+            
+            # 2. Generate Access Token (JWT) with sid claim mapping to user_session.id
+            access_payload = {
+                'iss': cls.ISSUER,
+                'sub': str(user.id),
+                'sid': str(user_session.id),
+                'jti': jti,
+                'iat': int(now.timestamp()),
+                'exp': int(expires_at.timestamp()),
+                'type': 'access',
+                'role': getattr(user, 'role', 'CUSTOMER'),
+                'mfa_verified': mfa_verified,
+            }
+            if purpose:
+                access_payload['purpose'] = purpose
+                
+            access_token = jwt.encode(access_payload, cls.get_private_key(), algorithm=cls.ALGORITHM)
+            
+            # 3. Generate Refresh Token
+            raw_refresh_token = f"{uuid.uuid4().hex}{uuid.uuid4().hex}"
+            refresh_token_hash = cls._hash_token(raw_refresh_token)
+            
+            rt_expires_at = now + timedelta(seconds=cls.REFRESH_TOKEN_TTL)
+            
+            # Store refresh token linked to user_session
+            RefreshToken.objects.create(
+                user=user,
+                session=user_session,
+                token_hash=refresh_token_hash,
+                device_id=device_id,
+                ip_address=ip_address,
+                expires_at=rt_expires_at
+            )
+            
         return access_token, raw_refresh_token, expires_at
         
     @classmethod
     def validate_access_token(cls, token: str) -> Dict[str, Any]:
         """
-        Validates an access token signature, expiration, and checks the blacklist.
+        Validates an access token signature, expiration, and checks the blacklist and user session.
         Returns the decoded payload if valid.
         """
         try:
@@ -93,6 +135,14 @@ class TokenService:
             jti = payload.get('jti')
             if jti and cache.get(f"blacklist_{jti}"):
                 raise TokenException("Token has been blacklisted")
+                
+            # Check session active status
+            sid = payload.get('sid')
+            if sid:
+                from apps.accounts.models import UserSession
+                session = UserSession.objects.filter(id=sid).first()
+                if not session or not session.is_active:
+                    raise TokenException("Session has been revoked")
                 
             return payload
             

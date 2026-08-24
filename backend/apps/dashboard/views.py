@@ -4,16 +4,16 @@ KAVAN v6.0 — Dashboard Stats API
 Returns real aggregated data from DB — never hardcoded values.
 """
 
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.authentication.models import User
 from apps.audit.models import AuditEvent
+from common.tenant.permissions import IsSecurityAnalystOrAbove
 
 
 class DashboardStatsView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsSecurityAnalystOrAbove]
 
     def get(self, request):
         user = request.user
@@ -85,7 +85,7 @@ class DashboardStatsView(APIView):
 
 class DashboardActivityView(APIView):
     """Recent audit events for the dashboard feed."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsSecurityAnalystOrAbove]
 
     def get(self, request):
         user = request.user
