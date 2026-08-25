@@ -161,3 +161,61 @@ export interface TenantProductAssignment {
   created_at: string;
 }
 
+
+// -- Marketplace & Subscriptions (Phase 8) -----------------------------------
+
+export type ProductPlanStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+export type BillingInterval = 'MONTHLY' | 'YEARLY' | 'ONE_TIME';
+export type SubscriptionStatus = 'PENDING' | 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'PAUSED' | 'CANCELED' | 'EXPIRED';
+
+export interface ProductPlan {
+  id: string;
+  product: string;
+  product_name?: string;
+  name: string;
+  slug: string;
+  description?: string;
+  price: string;
+  currency: string;
+  billing_interval: BillingInterval;
+  trial_days: number;
+  status: ProductPlanStatus;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface Subscription {
+  id: string;
+  tenant: string;
+  tenant_name?: string;
+  plan: string;
+  plan_name?: string;
+  product_name?: string;
+  status: SubscriptionStatus;
+  start_date?: string;
+  end_date?: string;
+  trial_start?: string;
+  trial_end?: string;
+  cancel_at_period_end: boolean;
+  canceled_at?: string;
+  billing_customer_id?: string;
+  billing_subscription_id?: string;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface ProductLicense {
+  id: string;
+  tenant: string;
+  tenant_name?: string;
+  product: string;
+  product_name?: string;
+  plan: string;
+  plan_name?: string;
+  subscription: string;
+  license_key: string;
+  is_active: boolean;
+  expires_at?: string;
+  created_at: string;
+  updated_at?: string;
+}

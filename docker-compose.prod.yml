@@ -1,0 +1,21 @@
+﻿version: '3.8'
+services:
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+    depends_on:
+      - backend
+      - frontend
+
+  backend:
+    build: ./backend
+    environment:
+      - DJANGO_SETTINGS_MODULE=config.settings.production
+      - SECURE_HSTS_SECONDS=31536000
+      - SECURE_SSL_REDIRECT=True
+
+  frontend:
+    build: ./frontend

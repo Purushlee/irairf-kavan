@@ -188,9 +188,11 @@ class ProductPlanViewSet(viewsets.ModelViewSet):
 
 
 class SubscriptionViewSet(viewsets.ModelViewSet):
-    queryset = Subscription.objects.all().order_by('-created_at')
     serializer_class = SubscriptionSerializer
     permission_classes = [IsTenantAdmin]
+
+    def get_queryset(self):
+        return Subscription.objects.all().order_by('-created_at')
 
     def perform_create(self, serializer):
         from common.tenant.context import get_current_tenant
@@ -209,7 +211,11 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         except (ProductPlan.DoesNotExist, ValueError):
             raise ValidationError("Invalid plan specified.")
             
-        SubscriptionService.enroll_tenant(tenant, plan, self.request.user)
+        from apps.products.services import SubscriptionService, ProductServiceError
+        try:
+            serializer.instance = SubscriptionService.enroll_tenant(tenant, plan, self.request.user)
+        except ProductServiceError as e:
+            raise ValidationError(str(e))
 
     @action(detail=True, methods=['post'])
     def cancel(self, request, pk=None):
@@ -223,7 +229,9 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
 
 
 class ProductLicenseViewSet(viewsets.ModelViewSet):
-    queryset = ProductLicense.objects.all().order_by('-created_at')
     serializer_class = ProductLicenseSerializer
     permission_classes = [IsSecurityAnalystOrAbove]
+
+    def get_queryset(self):
+        return ProductLicense.objects.all().order_by('-created_at')
 

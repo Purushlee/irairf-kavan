@@ -6,6 +6,7 @@ Every method is wrapped in transaction.atomic() and writes to AuditLog.
 """
 
 import logging
+import uuid
 from django.db import transaction
 from django.utils import timezone
 
@@ -460,7 +461,7 @@ class SubscriptionService:
 
     @staticmethod
     @transaction.atomic
-    def cancel_subscription(subscription: Subscription, actor) -> Subscription:
+    def cancel_subscription(subscription: Subscription, actor, cancel_at_period_end: bool = True) -> Subscription:
         from apps.audit.models import AuditEvent
         
         if subscription.status in [SubscriptionStatus.CANCELED, SubscriptionStatus.EXPIRED]:
@@ -468,19 +469,23 @@ class SubscriptionService:
 
         BillingGateway.cancel_subscription(subscription.billing_subscription_id)
 
-        subscription.status = SubscriptionStatus.CANCELED
-        subscription.cancel_at_period_end = True
-        subscription.canceled_at = timezone.now()
+        if cancel_at_period_end:
+            subscription.cancel_at_period_end = True
+        else:
+            subscription.status = SubscriptionStatus.CANCELED
+            subscription.cancel_at_period_end = False
+            subscription.canceled_at = timezone.now()
+            
+            # Revoke the associated license
+            for license_obj in subscription.licenses.filter(is_active=True):
+                LicenseService.revoke_license(license_obj, actor)
+
+            # Revoke tenant product assignments for the product
+            TenantProductAssignment.objects.filter(
+                product=subscription.plan.product, tenant=subscription.tenant
+            ).update(is_active=False, updated_at=timezone.now())
+
         subscription.save(update_fields=['status', 'cancel_at_period_end', 'canceled_at', 'updated_at'])
-
-        # Revoke the associated license
-        for license_obj in subscription.licenses.filter(is_active=True):
-            LicenseService.revoke_license(license_obj, actor)
-
-        # Revoke tenant product assignments for the product
-        TenantProductAssignment.objects.filter(
-            product=subscription.plan.product, tenant=subscription.tenant
-        ).update(is_active=False, updated_at=timezone.now())
 
         AuditEvent.objects.create(
             user=actor,

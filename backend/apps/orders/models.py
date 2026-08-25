@@ -1,38 +1,26 @@
-"""
-KAVAN — Cart & Order Models
-============================================================
-Fulfils the "Cart & Order Processing" module from the spec (Q4/Q5):
-  "State preservation, transactional order generation, and stock
-   management using ACID database transactions."
-
-Money is stored as DecimalField (never float) to avoid rounding
-drift. Stock decrements happen exclusively inside
-OrderService.checkout(), wrapped in transaction.atomic() with
-select_for_update() row locks -- see apps/orders/services/order_service.py.
-"""
-
 import uuid
-
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
 from common.models.base_model import BaseModel
+from common.models.mixins import TenantIsolationMixin
 from apps.catalog.models import CatalogItem
+from apps.billing.models import Payment
 
 
-class Cart(BaseModel):
-    """One active cart per user. Emptied (not deleted) on checkout."""
+class Cart(TenantIsolationMixin, BaseModel):
+    """One active cart per tenant/user."""
 
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='cart',
+    tenant_admin = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='carts',
     )
 
     class Meta:
         db_table = 'orders_carts'
 
     def __str__(self):
-        return f'Cart({self.user_id})'
+        return f'Cart({self.tenant_admin_id})'
 
     @property
     def subtotal(self):
@@ -62,19 +50,21 @@ class OrderStatus(models.TextChoices):
     DELIVERED = 'DELIVERED', 'Delivered'
 
 
-class Order(BaseModel):
+class Order(TenantIsolationMixin, BaseModel):
     """
     A confirmed, immutable-once-created purchase record.
-    order_number is a public-safe identifier (never expose the UUID PK
-    directly in URLs sent to third parties such as payment providers).
+    order_number is a public-safe identifier.
     """
 
     order_number = models.CharField(max_length=32, unique=True, editable=False)
-    user = models.ForeignKey(
+    tenant_admin = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orders',
     )
 
     status = models.CharField(max_length=16, choices=OrderStatus.choices, default=OrderStatus.PENDING)
+    
+    # Tie the order to our unified billing payment model
+    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name='orders')
 
     shipping_address = models.JSONField(default=dict)
     payment_method = models.CharField(max_length=64, blank=True)
@@ -88,7 +78,7 @@ class Order(BaseModel):
 
     class Meta:
         db_table = 'orders_orders'
-        indexes = [models.Index(fields=['user', 'status'])]
+        indexes = [models.Index(fields=['tenant', 'status'])]
 
     def __str__(self):
         return self.order_number
@@ -101,9 +91,7 @@ class Order(BaseModel):
 
 class OrderItem(BaseModel):
     """
-    Snapshot of price/name at purchase time -- deliberately NOT a live
-    FK-derived value, so historical orders stay accurate even if the
-    catalog item's price changes later.
+    Snapshot of price/name at purchase time.
     """
 
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')

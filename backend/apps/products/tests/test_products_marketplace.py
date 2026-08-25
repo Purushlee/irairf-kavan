@@ -117,20 +117,18 @@ class ProductMarketplaceTests(SecurityTestCaseMixin):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         
         # Verify DB entries
-        subscription = Subscription.objects.get(plan=self.plan_active, tenant=self.tenant_a)
+        subscription = Subscription.objects.unscoped().get(plan=self.plan_active, tenant=self.tenant_a)
         self.assertEqual(subscription.status, SubscriptionStatus.ACTIVE)
         
         # Verify ProductLicense generated
-        license_obj = ProductLicense.objects.get(subscription=subscription)
+        license_obj = ProductLicense.objects.unscoped().get(subscription=subscription)
         self.assertTrue(license_obj.is_active)
         self.assertIsNotNone(license_obj.license_key)
 
-        # Verify TenantProductAssignment auto-granted
         assignment = TenantProductAssignment.objects.get(product=self.test_product, tenant=self.tenant_a)
         self.assertTrue(assignment.is_active)
         self.assertEqual(assignment.assigned_version, self.published_version)
 
-        # Check AuditEvent
         self.assertTrue(AuditEvent.objects.filter(metadata__action="SUBSCRIPTION_CREATED").exists())
 
     def test_cannot_subscribe_to_draft_or_archived_plans(self):
@@ -157,7 +155,7 @@ class ProductMarketplaceTests(SecurityTestCaseMixin):
         # Sub 2 should fail
         res2 = self.client.post(url, data)
         self.assertEqual(res2.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(Subscription.objects.filter(tenant=self.tenant_a, plan=self.plan_active).count(), 1)
+        self.assertEqual(Subscription.objects.unscoped().filter(tenant=self.tenant_a, plan=self.plan_active).count(), 1)
 
     def test_price_tampering_is_prevented(self):
         # Even if request tries to post a custom price, the DB Plan price is used
@@ -170,7 +168,7 @@ class ProductMarketplaceTests(SecurityTestCaseMixin):
         self.authenticate(self.admin_a)
         res = self.client.post(url, data)
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
-        subscription = Subscription.objects.get(plan=self.plan_active, tenant=self.tenant_a)
+        subscription = Subscription.objects.unscoped().get(plan=self.plan_active, tenant=self.tenant_a)
         # Price is strictly checked/sourced from Plan model, not dynamic payload
         self.assertEqual(subscription.plan.price, 199.00)
 
@@ -180,24 +178,26 @@ class ProductMarketplaceTests(SecurityTestCaseMixin):
         enroll_url = reverse('api_v1:product-subscription-list')
         self.client.post(enroll_url, {"plan": str(self.plan_active.id)})
         
-        subscription = Subscription.objects.get(plan=self.plan_active, tenant=self.tenant_a)
+        subscription = Subscription.objects.unscoped().get(plan=self.plan_active, tenant=self.tenant_a)
         
         # Cancel
+        from common.tenant.context import set_current_tenant, clear_tenant_context
+        set_current_tenant(self.tenant_a)
         cancel_url = reverse('api_v1:product-subscription-cancel', args=[str(subscription.id)])
         res = self.client.post(cancel_url)
+        print("CANCEL RES:", res.data)
+        clear_tenant_context()
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         
         subscription.refresh_from_db()
         self.assertEqual(subscription.status, SubscriptionStatus.CANCELED)
         
         # Verify associated license deactivated
-        self.assertFalse(ProductLicense.objects.get(subscription=subscription).is_active)
+        self.assertFalse(ProductLicense.objects.unscoped().get(subscription=subscription).is_active)
         
-        # Verify tenant assignment deactivated
         assignment = TenantProductAssignment.objects.get(product=self.test_product, tenant=self.tenant_a)
         self.assertFalse(assignment.is_active)
 
-        # Check AuditEvent
         self.assertTrue(AuditEvent.objects.filter(metadata__action="SUBSCRIPTION_CANCELED").exists())
 
     # ── 3. Zero-Trust Tenant Isolation & IDOR ──────────────────────────────────
@@ -208,11 +208,14 @@ class ProductMarketplaceTests(SecurityTestCaseMixin):
         enroll_url = reverse('api_v1:product-subscription-list')
         self.client.post(enroll_url, {"plan": str(self.plan_active.id)})
         
-        sub_a = Subscription.objects.get(plan=self.plan_active, tenant=self.tenant_a)
-        lic_a = ProductLicense.objects.get(subscription=sub_a)
+        sub_a = Subscription.objects.unscoped().get(plan=self.plan_active, tenant=self.tenant_a)
+        lic_a = ProductLicense.objects.unscoped().get(subscription=sub_a)
 
         # Authenticate as Tenant B
         self.authenticate(self.admin_b)
+        
+        from common.tenant.context import set_current_tenant, clear_tenant_context
+        set_current_tenant(self.tenant_b)
 
         # Tenant B lists subscriptions — should see empty/none of A's
         list_url = reverse('api_v1:product-subscription-list')
@@ -230,3 +233,5 @@ class ProductMarketplaceTests(SecurityTestCaseMixin):
         lic_detail_url = reverse('api_v1:product-license-detail', args=[str(lic_a.id)])
         res = self.client.get(lic_detail_url)
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        
+        clear_tenant_context()

@@ -23,6 +23,14 @@ import { PoliciesPage }        from './modules/security/PoliciesPage';
 import { AuditLogPage }        from './modules/audit/AuditLogPage';
 import { SettingsPage }        from './modules/settings/SettingsPage';
 import { ProductsPage }        from './modules/products/ProductsPage';
+import { MarketplacePage }     from './modules/products/MarketplacePage';
+import { SubscriptionListPage } from './modules/products/SubscriptionListPage';
+import { LicensePage }         from './modules/products/LicensePage';
+
+// Billing
+import { BillingOverviewPage } from './modules/billing/BillingOverviewPage';
+import { InvoicesPage } from './modules/billing/InvoicesPage';
+import { PaymentsPage } from './modules/billing/PaymentsPage';
 
 function App() {
   return (
@@ -55,8 +63,16 @@ function App() {
             <Route path="/security/incidents"  element={<IncidentsPage />} />
             <Route path="/security/policies"   element={<PoliciesPage />} />
 
-            {/* Platform */}
+            {/* Platform & Marketplace */}
             <Route path="/products" element={<ProductsPage />} />
+            <Route path="/marketplace" element={<MarketplacePage />} />
+            <Route path="/subscriptions" element={<SubscriptionListPage />} />
+            <Route path="/licenses" element={<LicensePage />} />
+
+            {/* Billing */}
+            <Route path="/billing" element={<BillingOverviewPage />} />
+            <Route path="/billing/invoices" element={<InvoicesPage />} />
+            <Route path="/billing/payments" element={<PaymentsPage />} />
             <Route
               path="/audit"
               element={

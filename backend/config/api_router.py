@@ -25,8 +25,9 @@ urlpatterns = [
     path("", include("apps.policies.urls")),
     path("", include("apps.dashboard.urls")),
     path("", include("apps.products.urls")),
+    path("billing/", include("apps.billing.urls", namespace="billing")),
+    path("orders/", include("apps.orders.urls", namespace="orders")),
 
     # ---- Deprecated — kept for migration safety ----
     # path("", include("apps.catalog.urls")),
-    # path("", include("apps.orders.urls")),
 ] + router.urls

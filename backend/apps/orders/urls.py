@@ -5,6 +5,8 @@ from apps.orders.api.views import (
     OrderDetailAPIView, OrderListAPIView,
 )
 
+app_name = 'orders'
+
 urlpatterns = [
     path('cart/', CartAPIView.as_view(), name='cart'),
     path('cart/items/<uuid:catalog_item_id>/', CartItemAPIView.as_view(), name='cart-item'),

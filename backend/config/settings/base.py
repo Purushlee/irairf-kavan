@@ -86,9 +86,12 @@ LOCAL_APPS = [
     "apps.audit.apps.AuditConfig",
     # ---- Platform Modules ----
     "apps.products.apps.ProductsConfig",
+    # ---- Billing & Payments ----
+    "apps.billing.apps.BillingConfig",
+    # ---- E-Commerce & Orders ----
+    "apps.orders.apps.OrdersConfig",
     # ---- Deprecated (kept for migration safety) ----
     "apps.catalog.apps.CatalogConfig",
-    "apps.orders.apps.OrdersConfig",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS

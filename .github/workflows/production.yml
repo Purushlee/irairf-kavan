@@ -1,0 +1,22 @@
+﻿name: Production CI/CD
+on:
+  push:
+    branches: [ main ]
+jobs:
+  test-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      - run: pip install -r backend/requirements.txt
+      - run: pytest backend/
+
+  build-docker:
+    needs: test-backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - run: docker build -t kavan-backend ./backend

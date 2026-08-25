@@ -5,6 +5,7 @@ import {
   LayoutDashboard, Building2, Users, ShieldCheck, ShieldAlert,
   FileText, Settings, LogOut, ChevronLeft, ChevronRight,
   Bell, Cpu, Lock, ClipboardList, Menu, Package,
+  Store, CreditCard, Key,
 } from 'lucide-react';
 import { useAppSelector, useAppDispatch } from '@/hooks/redux';
 import { selectCurrentUser, logout } from '@/store/authSlice';
@@ -43,6 +44,14 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { to: '/devices',  label: 'Devices & Agents', icon: <Cpu className="h-4 w-4" /> },
       { to: '/products', label: 'Products',          icon: <Package className="h-4 w-4" />, roles: ['SUPER_ADMIN'] },
+    ],
+  },
+  {
+    title: 'MARKETPLACE',
+    items: [
+      { to: '/marketplace', label: 'Marketplace', icon: <Store className="h-4 w-4" /> },
+      { to: '/subscriptions', label: 'Subscriptions', icon: <CreditCard className="h-4 w-4" /> },
+      { to: '/licenses', label: 'Licenses', icon: <Key className="h-4 w-4" /> },
     ],
   },
   {
