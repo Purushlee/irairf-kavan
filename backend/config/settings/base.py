@@ -273,9 +273,9 @@ REST_FRAMEWORK = {
         "apps.authentication.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
-    # Permissions (Layer 4 will add RBAC)
+    # Permissions (Layer 4 RBAC)
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.AllowAny",  # Open for Layer 1
+        "rest_framework.permissions.IsAuthenticated",  # Secure default; public endpoints use AllowAny explicitly
     ],
     # Pagination
     "DEFAULT_PAGINATION_CLASS": "common.pagination.custom_pagination.KavanPageNumberPagination",
@@ -549,3 +549,18 @@ SESSION_COOKIE_SAMESITE = "Lax"
 
 from config.spectacular import SPECTACULAR_SETTINGS
 
+# ============================================================
+# JWT KEY SETTINGS (env-var support for Docker/production)
+# ============================================================
+# In production/Docker, inject the key material as env vars:
+#   JWT_PRIVATE_KEY=<full PEM content>  (never commit this)
+#   JWT_PUBLIC_KEY=<full PEM content>   (safe to commit/share)
+#
+# In local development, leave these empty and generate key files
+# using:  python gen_keys.py
+# TokenService will fall back to reading from:
+#   backend/keys/private.pem  (gitignored)
+#   backend/keys/public.pem
+
+JWT_PRIVATE_KEY = config("JWT_PRIVATE_KEY", default="")
+JWT_PUBLIC_KEY = config("JWT_PUBLIC_KEY", default="")

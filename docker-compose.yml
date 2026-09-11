@@ -69,7 +69,7 @@ services:
     command: >
       sh -c "
         echo 'Waiting for PostgreSQL...' &&
-        python manage.py wait_for_db 2>/dev/null || sleep 5 &&
+        python manage.py wait_for_db --timeout 60 &&
         python manage.py migrate --noinput &&
         python manage.py runserver 0.0.0.0:8000
       "
@@ -91,11 +91,22 @@ services:
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
 
+      # JWT RSA keys — set these as env vars in production.
+      # For local dev, leave empty and generate keys via: python gen_keys.py
+      # The key files (backend/keys/*.pem) are gitignored.
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
+
+      # MFA encryption key — generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+
       LOG_LEVEL: DEBUG
 
     volumes:
       - ./backend:/app
       - ./backend/logs:/app/logs
+      # Mount local key files if not using env vars
+      - ./backend/keys:/app/keys:ro
 
     ports:
       - "8001:8000"

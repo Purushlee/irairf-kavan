@@ -103,14 +103,28 @@ class BillingService:
     def process_webhook(event_type: str, provider_event_id: str, payload: dict):
         """
         Idempotent webhook processor.
+
+        Tenant is derived from the provider_order_id in the payload so that
+        the BillingEvent is correctly scoped. Never sets tenant_id=None.
         """
-        # Ensure idempotency
-        if BillingEvent.objects.unscoped().filter(provider_event_id=provider_event_id).exists():
+        # Ensure idempotency (use standard manager — unscoped() is not valid Django)
+        if BillingEvent.objects.filter(provider_event_id=provider_event_id).exists():
             return {"status": "ignored", "reason": "duplicate"}
 
+        # Derive tenant from the payload's order/payment reference
+        tenant_id = None
+        provider_order_id = (
+            payload.get('payload', {}).get('payment', {}).get('entity', {}).get('order_id')
+            or payload.get('order_id')
+        )
+        if provider_order_id:
+            payment = Payment.objects.filter(provider_order_id=provider_order_id).first()
+            if payment:
+                tenant_id = payment.tenant_id
+
         with transaction.atomic():
-            event = BillingEvent.objects.unscoped().create(
-                tenant_id=None, # Webhooks might need to derive tenant from payload
+            BillingEvent.objects.create(
+                tenant_id=tenant_id,
                 event_type=event_type,
                 provider_event_id=provider_event_id,
                 payload=payload,
@@ -118,8 +132,8 @@ class BillingService:
                 processed_at=timezone.now()
             )
             # Route event based on type (e.g. payment.captured, payment.failed)
-            # This logic will connect to PaymentService
-            
+            # Routing logic will be implemented in Phase 4 — Billing Engine.
+
         return {"status": "success"}
 
 

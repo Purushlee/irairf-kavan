@@ -178,9 +178,14 @@ class AuthService:
             "LOGIN_SUCCESS": (AuditEventType.LOGIN_SUCCESS, True),
             "LOGIN_FAILED": (AuditEventType.LOGIN_FAILED, False),
             "LOGOUT": (AuditEventType.LOGOUT, True),
-            "REGISTER_SUCCESS": (AuditEventType.LOGIN_SUCCESS, True),
+            "REGISTER_SUCCESS": (AuditEventType.EMAIL_VERIFICATION_SENT, True),  # Registration triggers email verification
             "FORGOT_PASSWORD_REQUEST": (AuditEventType.PASSWORD_RESET_REQUESTED, True),
             "PASSWORD_RESET_SUCCESS": (AuditEventType.PASSWORD_RESET_USED, True),
+            "MFA_ENABLED": (AuditEventType.MFA_ENABLED, True),
+            "MFA_DISABLED": (AuditEventType.MFA_DISABLED, True),
+            "MFA_VERIFIED": (AuditEventType.MFA_VERIFIED, True),
+            "BACKUP_CODE_USED": (AuditEventType.BACKUP_CODE_USED, True),
+            "BACKUP_CODES_REGENERATED": (AuditEventType.BACKUP_CODES_REGENERATED, True),
         }
         event_type, success = event_map.get(action, (AuditEventType.LOGIN_SUCCESS, True))
 

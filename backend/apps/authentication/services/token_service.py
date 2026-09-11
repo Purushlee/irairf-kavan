@@ -29,16 +29,50 @@ class TokenService:
     ALGORITHM = AuthConfig.JWT_ALGORITHM
     
     @classmethod
-    def get_private_key(cls):
+    def get_private_key(cls) -> str:
+        """
+        Returns the RSA private key.
+
+        Loading order:
+          1. settings.JWT_PRIVATE_KEY (env-var, used in production/Docker)
+          2. File path from AuthConfig.JWT_PRIVATE_KEY_PATH (used in local dev)
+        """
+        key_from_env = getattr(settings, 'JWT_PRIVATE_KEY', '')
+        if key_from_env:
+            return key_from_env
         path = os.path.join(settings.BASE_DIR, AuthConfig.JWT_PRIVATE_KEY_PATH)
-        with open(path, 'r') as f:
-            return f.read()
+        try:
+            with open(path, 'r') as f:
+                return f.read()
+        except FileNotFoundError:
+            raise RuntimeError(
+                f"RSA private key not found at '{path}'. "
+                "Either generate keys via 'python gen_keys.py' (local dev) "
+                "or set the JWT_PRIVATE_KEY environment variable (Docker/production)."
+            )
 
     @classmethod
-    def get_public_key(cls):
+    def get_public_key(cls) -> str:
+        """
+        Returns the RSA public key.
+
+        Loading order:
+          1. settings.JWT_PUBLIC_KEY (env-var, used in production/Docker)
+          2. File path from AuthConfig.JWT_PUBLIC_KEY_PATH (used in local dev)
+        """
+        key_from_env = getattr(settings, 'JWT_PUBLIC_KEY', '')
+        if key_from_env:
+            return key_from_env
         path = os.path.join(settings.BASE_DIR, AuthConfig.JWT_PUBLIC_KEY_PATH)
-        with open(path, 'r') as f:
-            return f.read()
+        try:
+            with open(path, 'r') as f:
+                return f.read()
+        except FileNotFoundError:
+            raise RuntimeError(
+                f"RSA public key not found at '{path}'. "
+                "Either generate keys via 'python gen_keys.py' (local dev) "
+                "or set the JWT_PUBLIC_KEY environment variable (Docker/production)."
+            )
     
     @classmethod
     def generate_tokens(cls, user: User, device_id: Optional[str] = None, ip_address: Optional[str] = None, user_agent: Optional[str] = None, mfa_verified: bool = True, purpose: Optional[str] = None) -> Tuple[str, Optional[str], datetime]:
@@ -198,21 +232,25 @@ class TokenService:
         Adds an access token to the Redis blacklist until its natural expiration.
         """
         try:
-            # We don't verify expiration here since we might want to blacklist an already expired token,
-            # but usually we just decode without verification to get the JTI and EXP.
-            payload = jwt.decode(token, options={"verify_signature": False})
+            # Decode without signature verification to extract JTI and EXP.
+            # algorithms must be specified for PyJWT >= 2.x.
+            payload = jwt.decode(
+                token,
+                options={"verify_signature": False},
+                algorithms=[cls.ALGORITHM],
+            )
             jti = payload.get('jti')
             exp = payload.get('exp')
-            
+
             if not jti or not exp:
                 return
-                
+
             now = int(time.time())
             ttl = exp - now
-            
+
             if ttl > 0:
                 cache.set(f"blacklist_{jti}", "1", timeout=ttl)
-                
+
         except jwt.InvalidTokenError:
             pass
 

@@ -63,13 +63,14 @@ CACHES = {
 }
 
 # ============================================================
-# CELERY — Eager execution for local debugging
-# Tasks run synchronously in dev (no broker/Redis needed).
-# Ensure no broker is required in dev if not available
-CELERY_BROKER_URL = "memory://"
-CELERY_RESULT_BACKEND = "cache+memory://"
-CELERY_TASK_ALWAYS_EAGER = True
-CELERY_TASK_EAGER_PROPAGATES = True
+# CELERY — Use Redis broker (same as Docker setup)
+# memory:// is not suitable for multi-process workers.
+# Ensure Redis is running locally: redis-server
+# ============================================================
+CELERY_BROKER_URL = config("CELERY_BROKER_URL", default="redis://localhost:6379/0")  # noqa: F405
+CELERY_RESULT_BACKEND = config("CELERY_RESULT_BACKEND", default="redis://localhost:6379/1")  # noqa: F405
+# Note: CELERY_TASK_ALWAYS_EAGER is NOT set here.
+# Use testing.py (pytest) for synchronous task execution in tests.
 
 # ============================================================
 # DRF — Show browsable API in development

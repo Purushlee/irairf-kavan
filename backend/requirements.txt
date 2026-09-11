@@ -68,3 +68,10 @@ pyotp==2.9.0
 qrcode[pil]==7.4.2
 
 drf-spectacular-sidecar==2024.3.4
+
+# ============================================================
+# Payment Gateway
+# ============================================================
+
+# Razorpay Python SDK (India payment gateway)
+razorpay>=1.4.1,<2.0

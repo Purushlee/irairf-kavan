@@ -27,41 +27,33 @@ class BaseOAuthService(ABC):
 
 class GoogleOAuthService(BaseOAuthService):
     """
-    Concrete implementation for Google Workspace / Gmail OAuth.
-    """
-    
-    def validate_token(self, provider_token: str) -> Dict[str, Any]:
-        """
-        In production, this verifies the token with Google's certs (e.g. using google-auth library).
-        """
-        # Mock verification logic for now
-        if not provider_token or provider_token == "invalid":
-            raise AuthenticationException("Invalid Google OAuth token.")
-            
-        return {
-            "email": "user@google.com",
-            "first_name": "Google",
-            "last_name": "User",
-            "google_id": "123456789"
-        }
+    Google Workspace / Gmail OAuth integration.
 
-    def authenticate(self, provider_token: str, request_meta: Optional[Dict[str, Any]] = None) -> User:
-        profile = self.validate_token(provider_token)
-        email = profile["email"]
-        
-        # Link or create user
-        user, created = User.objects.get_or_create(
-            email=email,
-            defaults={
-                "first_name": profile.get("first_name", ""),
-                "last_name": profile.get("last_name", ""),
-            }
+    STATUS: NOT YET IMPLEMENTED — Phase 2 deliverable.
+
+    The previous implementation returned a hardcoded user profile
+    (user@google.com) which allowed unauthenticated callers to obtain
+    real KAVAN user accounts. This has been replaced with a clear
+    NotImplementedError until the real google-auth integration is built.
+
+    Phase 2 will implement:
+      - google-auth library token verification against Google's public certs
+      - User create-or-link logic with proper email matching
+      - Audit logging of OAuth login events
+    """
+
+    def validate_token(self, provider_token: str) -> Dict[str, Any]:
+        raise NotImplementedError(
+            "Google OAuth token validation is not yet implemented. "
+            "This is a Phase 2 deliverable. "
+            "Do not call this method until real google-auth integration is complete."
         )
-        
-        # We would log this in AuditService
-        # _log_audit(user, "OAUTH_LOGIN_SUCCESS", request_meta)
-        
-        return user
+
+    def authenticate(self, provider_token: str, request_meta: Optional[Dict[str, Any]] = None) -> "User":
+        raise NotImplementedError(
+            "Google OAuth authentication is not yet implemented. "
+            "This is a Phase 2 deliverable."
+        )
 
 
 class MicrosoftIdentityService(BaseOAuthService):

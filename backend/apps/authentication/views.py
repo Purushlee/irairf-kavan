@@ -188,23 +188,30 @@ class ResetPasswordAPIView(APIView):
 
 class VerifyEmailAPIView(APIView):
     permission_classes = [AllowAny]
-    
+
     @extend_schema(
         summary="Verify Email",
-        description="Verifies the user's email using a token.",
+        description="Verifies the user's email using a token. NOT YET FULLY IMPLEMENTED.",
         request=VerifyEmailSerializer,
         responses={
             200: OpenApiResponse(description="Email verified successfully"),
-            400: OpenApiResponse(description="Validation error or invalid token")
+            400: OpenApiResponse(description="Validation error or invalid token"),
+            501: OpenApiResponse(description="Email verification service not yet active"),
         }
     )
     def post(self, request):
         serializer = VerifyEmailSerializer(data=request.data)
         if not serializer.is_valid():
             return StandardResponse.error("Validation Failed", errors=serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-            
-        # Call AuthService (stubbed logic for now)
-        return StandardResponse.success(message="Email verified successfully.")
+
+        # Email verification token lookup is a Phase 2 deliverable.
+        # The previous implementation returned success for ALL requests without
+        # checking any token — this bypassed email verification entirely.
+        # Phase 2 will implement: token lookup → user.is_email_verified = True
+        return StandardResponse.error(
+            "Email verification is not yet active. This feature is planned for Phase 2.",
+            status=status.HTTP_501_NOT_IMPLEMENTED
+        )
 
 class OAuthLoginAPIView(APIView):
     permission_classes = [AllowAny]
@@ -212,12 +219,21 @@ class OAuthLoginAPIView(APIView):
 
     @extend_schema(
         summary="OAuth Login",
-        description="Authenticates a user via OAuth provider (e.g. Google, Microsoft).",
-        responses={200: OpenApiResponse(description="OAuth login successful")}
+        description="Authenticates a user via OAuth provider (e.g. Google, Microsoft). NOT YET IMPLEMENTED.",
+        responses={
+            501: OpenApiResponse(description="Not yet implemented — planned for Phase 2"),
+        }
     )
     def post(self, request):
-        # Stub implementation
-        return StandardResponse.success(data={"access_token": "mock_oauth_jwt"}, message="OAuth login successful.")
+        # OAuth login (Google, Microsoft Entra, LDAP, SAML) is a Phase 2 deliverable.
+        # The previous implementation returned a hardcoded mock JWT which was a
+        # security vulnerability — any caller could forge an authenticated session.
+        # This endpoint is safely disabled until real OAuth is implemented.
+        return StandardResponse.error(
+            "OAuth login is not yet configured. This feature is planned for Phase 2. "
+            "Contact your administrator.",
+            status=status.HTTP_501_NOT_IMPLEMENTED
+        )
 
 
 import base64
