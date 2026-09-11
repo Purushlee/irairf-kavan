@@ -82,6 +82,52 @@ class ProductService:
         )
         return product
 
+    VALID_LIFECYCLE_TRANSITIONS = {
+        LifecycleStatus.DRAFT: [LifecycleStatus.REVIEW, LifecycleStatus.ARCHIVED],
+        LifecycleStatus.REVIEW: [LifecycleStatus.APPROVED, LifecycleStatus.DRAFT, LifecycleStatus.ARCHIVED],
+        LifecycleStatus.APPROVED: [LifecycleStatus.PUBLISHED, LifecycleStatus.SUSPENDED, LifecycleStatus.ARCHIVED],
+        LifecycleStatus.PUBLISHED: [LifecycleStatus.SUSPENDED, LifecycleStatus.DEPRECATED, LifecycleStatus.ARCHIVED],
+        LifecycleStatus.SUSPENDED: [LifecycleStatus.PUBLISHED, LifecycleStatus.DEPRECATED, LifecycleStatus.ARCHIVED],
+        LifecycleStatus.DEPRECATED: [LifecycleStatus.ARCHIVED],
+        LifecycleStatus.ARCHIVED: [],
+    }
+
+    @staticmethod
+    @transaction.atomic
+    def transition_product_lifecycle(product: Product, target_status: str, actor) -> Product:
+        """Transitions product lifecycle status through the strict state machine."""
+        from apps.audit.models import AuditEvent
+        current = product.lifecycle_status
+        allowed = ProductService.VALID_LIFECYCLE_TRANSITIONS.get(current, [])
+
+        if target_status not in allowed:
+            raise ProductServiceError(
+                f"Invalid lifecycle transition from {current} to {target_status}. Allowed next states: {allowed}"
+            )
+
+        product.lifecycle_status = target_status
+        if target_status == LifecycleStatus.PUBLISHED:
+            product.is_active = True
+        elif target_status in [LifecycleStatus.SUSPENDED, LifecycleStatus.DEPRECATED, LifecycleStatus.ARCHIVED]:
+            product.is_active = False
+
+        product.save(update_fields=['lifecycle_status', 'is_active', 'updated_at'])
+
+        AuditEvent.objects.create(
+            user=actor,
+            user_email=actor.email if actor else None,
+            event_type='PRODUCT_ACTION',
+            success=True,
+            metadata={
+                'action': 'PRODUCT_LIFECYCLE_TRANSITION',
+                'resource_type': 'Product',
+                'resource_id': str(product.id),
+                'from_status': current,
+                'to_status': target_status,
+            },
+        )
+        return product
+
     # ── Version lifecycle ────────────────────────────────────
 
     @staticmethod

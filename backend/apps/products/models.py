@@ -44,15 +44,19 @@ class ProductType(models.TextChoices):
 
 
 class LifecycleStatus(models.TextChoices):
-    ALPHA      = 'ALPHA',      _('Alpha')
-    BETA       = 'BETA',       _('Beta')
-    GA         = 'GA',         _('Generally Available')
+    DRAFT      = 'DRAFT',      _('Draft')
+    REVIEW     = 'REVIEW',     _('Under Review')
+    APPROVED   = 'APPROVED',   _('Approved')
+    PUBLISHED  = 'PUBLISHED',  _('Published')
+    SUSPENDED  = 'SUSPENDED',  _('Suspended')
     DEPRECATED = 'DEPRECATED', _('Deprecated')
-    EOL        = 'EOL',        _('End of Life')
+    ARCHIVED   = 'ARCHIVED',   _('Archived')
 
 
 class VersionStatus(models.TextChoices):
     DRAFT      = 'DRAFT',      _('Draft')
+    REVIEW     = 'REVIEW',     _('Under Review')
+    APPROVED   = 'APPROVED',   _('Approved')
     PUBLISHED  = 'PUBLISHED',  _('Published')
     DEPRECATED = 'DEPRECATED', _('Deprecated')
     YANKED     = 'YANKED',     _('Yanked')
@@ -102,13 +106,17 @@ class Product(UUIDMixin, TimestampMixin):
         default=ProductType.SECURITY, db_index=True,
     )
     publisher         = models.CharField(max_length=255, default='KAVAN Technologies')
+    publisher_user    = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='published_products', verbose_name=_('Publisher User')
+    )
     icon_url          = models.URLField(blank=True, max_length=1024)
     banner_url        = models.URLField(blank=True, max_length=1024)
     is_active         = models.BooleanField(default=True, db_index=True)
     is_featured       = models.BooleanField(default=False)
     lifecycle_status  = models.CharField(
         max_length=15, choices=LifecycleStatus.choices,
-        default=LifecycleStatus.ALPHA, db_index=True,
+        default=LifecycleStatus.DRAFT, db_index=True,
     )
     current_version   = models.ForeignKey(
         'ProductVersion', on_delete=models.SET_NULL, null=True, blank=True,
@@ -129,20 +137,20 @@ class Product(UUIDMixin, TimestampMixin):
 
 class ProductVersion(UUIDMixin, TimestampMixin):
     """A versioned release of a product."""
-    product           = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='versions')
-    version           = models.CharField(max_length=50, verbose_name=_('Version'))
-    release_notes     = models.TextField(blank=True)
-    min_agent_version = models.CharField(max_length=50, blank=True,
-                                         help_text='Minimum KAVAN Edge Agent version required')
-    artifact_url      = models.URLField(blank=True, max_length=1024,
-                                        help_text='Download / manifest URL')
-    checksum_sha256   = models.CharField(max_length=64, blank=True,
-                                          help_text='SHA-256 checksum of the artifact')
-    status            = models.CharField(
+    product              = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='versions')
+    version              = models.CharField(max_length=50, verbose_name=_('Version'))
+    release_notes        = models.TextField(blank=True)
+    min_agent_version    = models.CharField(max_length=50, blank=True, help_text='Minimum KAVAN Edge Agent version required')
+    min_platform_version = models.CharField(max_length=50, default="6.0.0", help_text='Minimum KAVAN Platform version required')
+    artifact_url         = models.URLField(blank=True, max_length=1024, help_text='Download / manifest URL')
+    artifact_size_bytes  = models.BigIntegerField(default=0, help_text='Artifact size in bytes')
+    checksum_sha256      = models.CharField(max_length=64, blank=True, help_text='SHA-256 checksum of the artifact')
+    signature_sha256     = models.CharField(max_length=128, blank=True, help_text='Cryptographic signature of artifact')
+    status               = models.CharField(
         max_length=12, choices=VersionStatus.choices,
         default=VersionStatus.DRAFT, db_index=True,
     )
-    published_at      = models.DateTimeField(null=True, blank=True)
+    published_at         = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'kavan_product_versions'

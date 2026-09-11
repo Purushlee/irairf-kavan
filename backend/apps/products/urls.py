@@ -8,6 +8,7 @@ from rest_framework.routers import DefaultRouter
 from apps.products.views import (
     ProductCategoryViewSet,
     ProductViewSet,
+    MarketplaceViewSet,
     ProductVersionViewSet,
     ProductDependencyViewSet,
     ProductConfigurationViewSet,
@@ -20,6 +21,7 @@ from apps.products.views import (
 
 router = DefaultRouter()
 router.register(r'products/categories', ProductCategoryViewSet, basename='product-category')
+router.register(r'products/marketplace', MarketplaceViewSet, basename='marketplace')
 router.register(r'products/registry', ProductViewSet, basename='product')
 router.register(r'products/versions', ProductVersionViewSet, basename='product-version')
 router.register(r'products/dependencies', ProductDependencyViewSet, basename='product-dependency')

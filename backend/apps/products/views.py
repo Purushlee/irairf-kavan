@@ -77,6 +77,83 @@ class ProductViewSet(viewsets.ModelViewSet):
             request=request
         )
 
+    @action(detail=True, methods=['post'], url_path='submit-review')
+    def submit_review(self, request, slug=None):
+        product = self.get_object()
+        try:
+            p = ProductService.transition_product_lifecycle(product, 'REVIEW', request.user)
+            return StandardResponse.success(data=ProductDetailSerializer(p).data, message="Product submitted for review.")
+        except Exception as e:
+            return StandardResponse.error(str(e), status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, slug=None):
+        product = self.get_object()
+        try:
+            p = ProductService.transition_product_lifecycle(product, 'APPROVED', request.user)
+            return StandardResponse.success(data=ProductDetailSerializer(p).data, message="Product approved.")
+        except Exception as e:
+            return StandardResponse.error(str(e), status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'])
+    def publish(self, request, slug=None):
+        product = self.get_object()
+        try:
+            p = ProductService.transition_product_lifecycle(product, 'PUBLISHED', request.user)
+            return StandardResponse.success(data=ProductDetailSerializer(p).data, message="Product published to marketplace.")
+        except Exception as e:
+            return StandardResponse.error(str(e), status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'])
+    def suspend(self, request, slug=None):
+        product = self.get_object()
+        try:
+            p = ProductService.transition_product_lifecycle(product, 'SUSPENDED', request.user)
+            return StandardResponse.success(data=ProductDetailSerializer(p).data, message="Product suspended.")
+        except Exception as e:
+            return StandardResponse.error(str(e), status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'])
+    def archive(self, request, slug=None):
+        product = self.get_object()
+        try:
+            p = ProductService.transition_product_lifecycle(product, 'ARCHIVED', request.user)
+            return StandardResponse.success(data=ProductDetailSerializer(p).data, message="Product archived.")
+        except Exception as e:
+            return StandardResponse.error(str(e), status=status.HTTP_400_BAD_REQUEST)
+
+
+class MarketplaceViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Public / Tenant Marketplace Browsing & Product Discovery API.
+    Only returns products with lifecycle_status='PUBLISHED' and is_active=True.
+    """
+    serializer_class = ProductListSerializer
+    lookup_field = 'slug'
+
+    def get_queryset(self):
+        qs = Product.objects.filter(lifecycle_status='PUBLISHED', is_active=True).select_related('category', 'current_version')
+        
+        category_slug = self.request.query_params.get('category')
+        if category_slug:
+            qs = qs.filter(category__slug=category_slug)
+            
+        search_query = self.request.query_params.get('q') or self.request.query_params.get('search')
+        if search_query:
+            qs = qs.filter(name__icontains=search_query) | qs.filter(short_description__icontains=search_query)
+
+        featured_only = self.request.query_params.get('featured')
+        if featured_only and featured_only.lower() in ('true', '1'):
+            qs = qs.filter(is_featured=True)
+
+        return qs.order_by('-created_at')
+
+    def retrieve(self, request, *args, **kwargs):
+        product = self.get_object()
+        detail_data = ProductDetailSerializer(product).data
+        detail_data['deployment_ready'] = True
+        return StandardResponse.success(data=detail_data, message="Marketplace product details retrieved successfully.")
+
 
 class ProductVersionViewSet(viewsets.ModelViewSet):
     queryset = ProductVersion.objects.all().order_by('-created_at')
