@@ -1,0 +1,101 @@
+
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
+import { ClipboardList, ShieldCheck, ShieldAlert, Download } from 'lucide-react';
+import { auditService } from '@/services/auditService';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+export const AuditLogPage: React.FC = () => {
+  const [search, setSearch] = useState('');
+
+  const { data: events, isLoading } = useQuery({
+    queryKey: ['audit-events'],
+    queryFn: auditService.list,
+    refetchInterval: 15000,
+  });
+
+  const filtered = events?.filter(e =>
+    !search ||
+    e.event_type.toLowerCase().includes(search.toLowerCase()) ||
+    (e.user_email ?? '').toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-6">
+      <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <ClipboardList className="h-6 w-6 text-amber-500" />
+          <div>
+            <h1 className="text-2xl font-black text-slate-100 tracking-tight leading-none">Audit Logs</h1>
+            <p className="text-slate-500 text-xs mt-1">Immutable IAM event trail — append-only security logs</p>
+          </div>
+        </div>
+        <Button variant="outline" size="sm" className="gap-2">
+          <Download className="h-3.5 w-3.5" /> Export
+        </Button>
+      </motion.div>
+
+      <div className="max-w-sm">
+        <Input
+          placeholder="Search by event type or user email..."
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+        />
+      </div>
+
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-2xl border border-slate-900/60 bg-[#111821] shadow-neu-raised overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow className="border-slate-800 hover:bg-transparent">
+              <TableHead className="text-slate-400">Event</TableHead>
+              <TableHead className="text-slate-400">User</TableHead>
+              <TableHead className="text-slate-400">IP Address</TableHead>
+              <TableHead className="text-slate-400">Result</TableHead>
+              <TableHead className="text-slate-400">Time</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading && [1,2,3,4,5].map(i => (
+              <TableRow key={i} className="border-slate-800">
+                {[1,2,3,4,5].map(j => <TableCell key={j}><Skeleton className="h-5 w-full" /></TableCell>)}
+              </TableRow>
+            ))}
+            {!isLoading && filtered?.map(event => (
+              <TableRow key={event.id} className="border-slate-800 hover:bg-slate-800/20">
+                <TableCell className="font-mono text-xs text-slate-300">{event.event_type}</TableCell>
+                <TableCell className="text-sm text-slate-400">{event.user_email || '—'}</TableCell>
+                <TableCell className="font-mono text-xs text-slate-500">{event.ip_address || '—'}</TableCell>
+                <TableCell>
+                  {event.success ? (
+                    <span className="flex items-center gap-1 text-xs text-emerald-400">
+                      <ShieldCheck className="h-3 w-3" /> Success
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 text-xs text-red-400">
+                      <ShieldAlert className="h-3 w-3" /> {event.failure_reason || 'Failed'}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell className="text-xs text-slate-500">
+                  {new Date(event.created_at).toLocaleString()}
+                </TableCell>
+              </TableRow>
+            ))}
+            {!isLoading && !filtered?.length && (
+              <TableRow className="border-slate-800">
+                <TableCell colSpan={5} className="text-center py-12 text-slate-600">
+                  <ClipboardList className="h-8 w-8 mx-auto mb-2 opacity-30" />No audit events
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </motion.div>
+    </div>
+  );
+};
