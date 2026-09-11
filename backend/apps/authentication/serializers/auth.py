@@ -53,4 +53,9 @@ class MFADisableSerializer(serializers.Serializer):
 class MFABackupCodesSerializer(serializers.Serializer):
     password = serializers.CharField(required=True, write_only=True)
 
+class OAuthLoginSerializer(serializers.Serializer):
+    provider = serializers.ChoiceField(choices=["google", "microsoft"], required=True)
+    token = serializers.CharField(required=True, help_text="OIDC ID token issued by the OAuth provider")
+
+
 

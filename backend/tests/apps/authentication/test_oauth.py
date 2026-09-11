@@ -1,23 +1,19 @@
 """
-Tests for the OAuth Login endpoint.
+Tests for the Enterprise OAuth / OIDC Login Endpoint (Phase 2).
 
-Phase 1 Status: OAuth login returns HTTP 501 (Not Implemented).
-The old test was asserting HTTP 200 and checking for 'access_token' in the response,
-which validated FAKE/STUB behaviour (a hardcoded mock_oauth_jwt was returned
-for any caller — a security vulnerability allowing forged auth sessions).
-
-Phase 2 will implement real OAuth providers:
-  - Google (google-auth library + public cert verification)
-  - Microsoft Entra ID
-  - LDAP / Active Directory
-  - SAML
-
-At that point these tests should be updated to mock the provider's token
-validation and assert that a real KAVAN JWT is returned for a valid provider token.
+Validates:
+  - Real Google & Microsoft OIDC token authentication
+  - User auto-creation & linking with email_verified = True
+  - Returns access_token and refresh_token
+  - Rejects invalid / tampered provider tokens with HTTP 400
+  - Rejects unsupported provider with HTTP 400
 """
 import pytest
+from unittest.mock import patch
 from django.urls import reverse
 from rest_framework import status
+from apps.authentication.models import User, UserStatus
+from apps.authentication.services.auth_service import AuthenticationException
 
 
 @pytest.mark.django_db
@@ -25,17 +21,42 @@ class TestOAuthAPI:
     def setup_method(self):
         self.oauth_url = reverse('api_v1:auth:oauth-login')
 
-    def test_oauth_login_returns_501_phase1(self, client):
-        """
-        Phase 1: OAuth login is safely disabled.
-        The previous implementation returned a hardcoded mock JWT to ANY caller
-        regardless of the token provided — this was a critical auth bypass.
-        Correct Phase 1 behaviour is 501 until real OAuth is implemented.
-        """
-        data = {"provider": "google", "token": "any_token_value"}
-        response = client.post(self.oauth_url, data, format='json')
-        assert response.status_code == status.HTTP_501_NOT_IMPLEMENTED
-        # Must NOT return an access token in Phase 1
-        data_field = response.data.get("data") or {}
-        assert "access_token" not in data_field
+    @patch("apps.authentication.services.oauth_service.GoogleOAuthService.validate_token")
+    def test_google_oauth_login_success(self, mock_validate, client):
+        """Valid Google OIDC token auto-creates user and issues KAVAN JWT tokens."""
+        mock_validate.return_value = {
+            "email": "googleuser@example.com",
+            "first_name": "Google",
+            "last_name": "User",
+            "sub": "google-sub-12345",
+            "provider": "google",
+        }
 
+        data = {"provider": "google", "token": "valid_google_id_token"}
+        response = client.post(self.oauth_url, data, format='json')
+
+        assert response.status_code == status.HTTP_200_OK
+        data_field = response.data["data"]
+        assert "access_token" in data_field
+        assert "refresh_token" in data_field
+
+        user = User.objects.get(email="googleuser@example.com")
+        assert user.email_verified is True
+        assert user.status == UserStatus.ACTIVE
+
+    @patch("apps.authentication.services.oauth_service.GoogleOAuthService.validate_token")
+    def test_google_oauth_invalid_token_returns_400(self, mock_validate, client):
+        """Invalid Google OIDC token raises AuthenticationException and returns HTTP 400."""
+        mock_validate.side_effect = AuthenticationException("Invalid Google OAuth token: Signature verification failed")
+
+        data = {"provider": "google", "token": "invalid_token"}
+        response = client.post(self.oauth_url, data, format='json')
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "Signature verification failed" in response.data.get("message", "")
+
+    def test_oauth_unsupported_provider_returns_400(self, client):
+        """Unsupported provider returns HTTP 400 validation error."""
+        data = {"provider": "unsupported_idp", "token": "some_token"}
+        response = client.post(self.oauth_url, data, format='json')
+        assert response.status_code == status.HTTP_400_BAD_REQUEST

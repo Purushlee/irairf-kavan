@@ -578,3 +578,39 @@ class ServiceAccount(TimestampMixin):
 
     def __str__(self) -> str:
         return f"ServiceAccount({self.name})"
+
+
+# ============================================================
+# ENTERPRISE API KEY MODEL
+# ============================================================
+
+
+class APIKey(TimestampMixin):
+    """
+    Enterprise API Key for programmatic API access.
+    
+    Raw Key format: `kavan_live_<32_random_bytes>`
+    Storage: Only SHA-256 `key_hash` is stored. Raw key shown once at creation.
+    Features: Scopes array, Expiration, IP restrictions, Revocation, Tenant context.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=100, verbose_name=_("Key Name"))
+    key_prefix = models.CharField(max_length=16, db_index=True, verbose_name=_("Key Prefix"), help_text="First 12 chars of key for identification")
+    key_hash = models.CharField(max_length=64, unique=True, db_index=True, verbose_name=_("Key Hash"))
+    user = models.ForeignKey('authentication.User', on_delete=models.CASCADE, related_name='api_keys', verbose_name=_("Owner User"))
+    tenant_id = models.UUIDField(null=True, blank=True, db_index=True, verbose_name=_("Tenant ID"))
+    scopes = models.JSONField(default=list, verbose_name=_("Allowed Scopes"))
+    allowed_ips = models.JSONField(default=list, blank=True, verbose_name=_("Allowed IP CIDRs"))
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    last_used_ip = models.GenericIPAddressField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "iam_api_keys"
+        verbose_name = _("API Key")
+        verbose_name_plural = _("API Keys")
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"APIKey({self.name}, prefix={self.key_prefix})"

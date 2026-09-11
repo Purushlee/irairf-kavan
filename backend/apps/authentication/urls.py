@@ -3,7 +3,8 @@ from apps.authentication.views import (
     LoginAPIView, RegisterAPIView, LogoutAPIView, RefreshAPIView,
     ForgotPasswordAPIView, ResetPasswordAPIView, VerifyEmailAPIView,
     OAuthLoginAPIView, MFASetupAPIView, MFAVerifyAPIView,
-    MFADisableAPIView, MFABackupCodesAPIView
+    MFADisableAPIView, MFABackupCodesAPIView, SelfSessionsAPIView,
+    RevokeOtherSessionsAPIView
 )
 
 app_name = 'authentication'
@@ -21,4 +22,6 @@ urlpatterns = [
     path('mfa/verify/', MFAVerifyAPIView.as_view(), name='mfa-verify'),
     path('mfa/disable/', MFADisableAPIView.as_view(), name='mfa-disable'),
     path('mfa/backup-codes/', MFABackupCodesAPIView.as_view(), name='mfa-backup-codes'),
+    path('sessions/', SelfSessionsAPIView.as_view(), name='sessions'),
+    path('sessions/revoke-others/', RevokeOtherSessionsAPIView.as_view(), name='sessions-revoke-others'),
 ]

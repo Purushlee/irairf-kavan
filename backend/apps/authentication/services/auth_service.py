@@ -205,8 +205,8 @@ class AuthService:
 
     @classmethod
     def register(cls, email: str, password: str, first_name: str = "", last_name: str = "",
-                 request_meta: Optional[Dict[str, Any]] = None) -> User:
-        """Registers a new user (spec persona: End User / Customer by default)."""
+                 request_meta: Optional[Dict[str, Any]] = None) -> tuple[User, str]:
+        """Registers a new user and issues a hashed email verification token."""
         from apps.authentication.validators import PasswordValidator
         PasswordValidator.validate(password)
 
@@ -220,8 +220,79 @@ class AuthService:
             last_name=last_name,
         )
 
+        token = cls.generate_email_verification_token(user)
+
         cls._log_audit(user, "REGISTER_SUCCESS", request_meta)
+        return user, token
+
+    @classmethod
+    def generate_email_verification_token(cls, user: User) -> str:
+        """Generates a secure 32-byte verification token, stores its SHA-256 hash, and returns the raw token."""
+        import secrets
+        import hashlib
+        from datetime import timedelta
+        from apps.authentication.models import EmailVerification
+
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+        expires_at = timezone.now() + timedelta(hours=24)
+
+        # Invalidate any previously issued unused tokens for this user
+        EmailVerification.objects.filter(user=user, is_used=False).update(is_used=True)
+
+        EmailVerification.objects.create(
+            user=user,
+            email=user.email,
+            token_hash=token_hash,
+            expires_at=expires_at,
+        )
+        return raw_token
+
+    @classmethod
+    def verify_email(cls, token: str, request_meta: Optional[Dict[str, Any]] = None) -> User:
+        """Validates the hashed email verification token and marks user's email as verified."""
+        import hashlib
+        from apps.authentication.models import EmailVerification, UserStatus
+
+        if not token:
+            raise AuthenticationException("Verification token is required.")
+
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        record = EmailVerification.objects.filter(token_hash=token_hash).first()
+
+        if not record:
+            raise AuthenticationException("Invalid or expired verification token.")
+        if record.is_used:
+            raise AuthenticationException("Verification token has already been used.")
+        if timezone.now() > record.expires_at:
+            raise AuthenticationException("Verification token has expired. Please request a new link.")
+
+        user = record.user
+        user.email_verified = True
+        if user.status in [UserStatus.PENDING, UserStatus.VERIFIED]:
+            user.status = UserStatus.ACTIVE
+        user.save(update_fields=['email_verified', 'status'])
+
+        record.is_used = True
+        record.save(update_fields=['is_used'])
+
+        cls._log_audit(user, "EMAIL_VERIFIED", request_meta)
         return user
+
+    @classmethod
+    def resend_verification_email(cls, email: str, request_meta: Optional[Dict[str, Any]] = None) -> str:
+        """Generates a new email verification token if the email belongs to an unverified user."""
+        user = User.objects.filter(email=email).first()
+        if not user:
+            # Prevent user enumeration by silently returning success
+            return ""
+
+        if user.email_verified:
+            raise AuthenticationException("Email address is already verified.")
+
+        token = cls.generate_email_verification_token(user)
+        cls._log_audit(user, "REGISTER_SUCCESS", request_meta)
+        return token
 
     @classmethod
     def forgot_password(cls, email: str, request_meta: Optional[Dict[str, Any]] = None) -> None:

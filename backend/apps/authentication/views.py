@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiExample
 from apps.authentication.serializers.auth import (
     LoginSerializer, RegisterSerializer, RefreshTokenSerializer,
     ForgotPasswordSerializer, ResetPasswordSerializer, VerifyEmailSerializer,
+    OAuthLoginSerializer,
 )
 from apps.authentication.services.auth_service import AuthService, AuthenticationException
 from config.exceptions.auth import InvalidCredentialsException
@@ -64,14 +65,18 @@ class RegisterAPIView(APIView):
             return StandardResponse.error("Validation Failed", errors=serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         
         try:
-            user = AuthService.register(
+            user, token = AuthService.register(
                 email=serializer.validated_data['email'],
                 password=serializer.validated_data['password'],
                 first_name=serializer.validated_data.get('first_name', ''),
                 last_name=serializer.validated_data.get('last_name', ''),
                 request_meta=request.META
             )
-            return StandardResponse.success(message="Registration successful. Please verify your email.", status=status.HTTP_201_CREATED)
+            return StandardResponse.success(
+                message="Registration successful. Please verify your email.",
+                data={"verification_token": token},
+                status=status.HTTP_201_CREATED
+            )
         except AuthenticationException as e:
             return StandardResponse.error(str(e), status=status.HTTP_400_BAD_REQUEST)
 
@@ -191,12 +196,11 @@ class VerifyEmailAPIView(APIView):
 
     @extend_schema(
         summary="Verify Email",
-        description="Verifies the user's email using a token. NOT YET FULLY IMPLEMENTED.",
+        description="Verifies the user's email using a single-use token.",
         request=VerifyEmailSerializer,
         responses={
             200: OpenApiResponse(description="Email verified successfully"),
             400: OpenApiResponse(description="Validation error or invalid token"),
-            501: OpenApiResponse(description="Email verification service not yet active"),
         }
     )
     def post(self, request):
@@ -204,36 +208,49 @@ class VerifyEmailAPIView(APIView):
         if not serializer.is_valid():
             return StandardResponse.error("Validation Failed", errors=serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        # Email verification token lookup is a Phase 2 deliverable.
-        # The previous implementation returned success for ALL requests without
-        # checking any token — this bypassed email verification entirely.
-        # Phase 2 will implement: token lookup → user.is_email_verified = True
-        return StandardResponse.error(
-            "Email verification is not yet active. This feature is planned for Phase 2.",
-            status=status.HTTP_501_NOT_IMPLEMENTED
-        )
+        try:
+            user = AuthService.verify_email(
+                token=serializer.validated_data['token'],
+                request_meta=request.META
+            )
+            return StandardResponse.success(message="Email verified successfully. You may now log in.")
+        except AuthenticationException as e:
+            return StandardResponse.error(str(e), status=status.HTTP_400_BAD_REQUEST)
 
 class OAuthLoginAPIView(APIView):
     permission_classes = [AllowAny]
-    serializer_class = EmptySerializer
 
     @extend_schema(
-        summary="OAuth Login",
-        description="Authenticates a user via OAuth provider (e.g. Google, Microsoft). NOT YET IMPLEMENTED.",
+        summary="OAuth OIDC Login",
+        description="Authenticates a user via OpenID Connect provider (Google, Microsoft Entra ID) using their ID token.",
+        request=OAuthLoginSerializer,
         responses={
-            501: OpenApiResponse(description="Not yet implemented — planned for Phase 2"),
+            200: OpenApiResponse(description="OAuth login successful, returns access & refresh tokens"),
+            400: OpenApiResponse(description="Validation failure or invalid OAuth token"),
         }
     )
     def post(self, request):
-        # OAuth login (Google, Microsoft Entra, LDAP, SAML) is a Phase 2 deliverable.
-        # The previous implementation returned a hardcoded mock JWT which was a
-        # security vulnerability — any caller could forge an authenticated session.
-        # This endpoint is safely disabled until real OAuth is implemented.
-        return StandardResponse.error(
-            "OAuth login is not yet configured. This feature is planned for Phase 2. "
-            "Contact your administrator.",
-            status=status.HTTP_501_NOT_IMPLEMENTED
-        )
+        serializer = OAuthLoginSerializer(data=request.data)
+        if not serializer.is_valid():
+            return StandardResponse.error("Validation Failed", errors=serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        provider = serializer.validated_data["provider"]
+        provider_token = serializer.validated_data["token"]
+
+        try:
+            if provider == "google":
+                from apps.authentication.services.oauth_service import GoogleOAuthService
+                service = GoogleOAuthService()
+            elif provider == "microsoft":
+                from apps.authentication.services.oauth_service import MicrosoftIdentityService
+                service = MicrosoftIdentityService()
+            else:
+                return StandardResponse.error(f"Unsupported provider: {provider}", status=status.HTTP_400_BAD_REQUEST)
+
+            token_data = service.authenticate(provider_token, request_meta=request.META)
+            return StandardResponse.success(message="OAuth login successful", data=token_data)
+        except AuthenticationException as e:
+            return StandardResponse.error(str(e), status=status.HTTP_400_BAD_REQUEST)
 
 
 import base64
@@ -522,3 +539,55 @@ class MFABackupCodesAPIView(APIView):
             data={"backup_codes": raw_codes},
             message="Backup codes successfully regenerated."
         )
+
+
+class SelfSessionsAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary="List Active User Sessions",
+        description="Lists all active devices and sessions belonging to the current user.",
+        responses={200: OpenApiResponse(description="Active session list")}
+    )
+    def get(self, request):
+        from apps.accounts.models import UserSession
+        from apps.accounts.serializers import UserSessionSerializer
+        sessions = UserSession.objects.filter(user=request.user, is_active=True).order_by('-last_active')
+        return StandardResponse.success(data=UserSessionSerializer(sessions, many=True).data)
+
+
+class RevokeOtherSessionsAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary="Revoke All Other Sessions",
+        description="Revokes all active sessions for the current user except the current active session.",
+        responses={200: OpenApiResponse(description="All other sessions revoked successfully")}
+    )
+    def post(self, request):
+        from apps.accounts.models import UserSession
+        from apps.authentication.models import RefreshToken
+        from django.utils import timezone
+
+        current_token = request.META.get('HTTP_AUTHORIZATION', '').replace('Bearer ', '')
+        current_sid = None
+        if current_token:
+            try:
+                import jwt
+                payload = jwt.decode(current_token, options={"verify_signature": False})
+                current_sid = payload.get("sid")
+            except Exception:
+                pass
+
+        qs_sessions = UserSession.objects.filter(user=request.user, is_active=True)
+        qs_refresh = RefreshToken.objects.filter(user=request.user, is_revoked=False)
+
+        if current_sid:
+            qs_sessions = qs_sessions.exclude(id=current_sid)
+            qs_refresh = qs_refresh.exclude(session_id=current_sid)
+
+        revoked_count = qs_sessions.update(is_active=False)
+        qs_refresh.update(is_revoked=True, revoked_at=timezone.now())
+
+        AuthService._log_audit(request.user, "LOGOUT_ALL", request.META)
+        return StandardResponse.success(message=f"Successfully revoked {revoked_count} other active session(s).")
